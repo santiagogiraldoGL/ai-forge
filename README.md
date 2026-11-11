@@ -1,0 +1,35 @@
+# Agentic Forge
+
+A **local-first, issue-driven agentic software factory**, designed for Docker Compose provisioning via Terraform and Just. Gitea owns issues, repositories, PRs and CI; OpenCode + Claude perform engineering work; Forge coordinates delegated work; PageIndex and Obsidian provide project knowledge; Grafana/Dozzle observe the platform; Traefik/Authelia/LLDAP and Dockhand operate the services.
+
+## Project location and state
+
+- **Destination on the developer machine:** `~/Documents/Gorilla/ai-forge`
+- **Git:** local repository; the Agentic Forge repository has no remote.
+- **Current milestone:** planning and delegation scaffold established. Service implementations are specified, **not yet implemented or deployed**.
+- **Execution:** an orchestrator delegates disjoint jobs to coding subagents and validates every completion gate.
+
+## Start an implementation session
+
+1. Read [`AGENTS.md`](AGENTS.md), then [`PLAN.md`](PLAN.md), then [`wave/00-foundation.md`](wave/00-foundation.md).
+2. Confirm the development host has Docker Engine/Desktop, Docker Compose v2, Terraform, Just and Git.
+3. Have the orchestrator **delegate W00-B, W00-C and W00-D to independent subagents** in separate local worktrees. Each task has a ready-to-use brief in [`wave/tasks/`](wave/tasks/).
+4. Collect artifacts and validation logs; integrate and run the Wave 00 gate.
+5. Update `PLAN.md` and the wave record before starting Wave 01.
+
+The eventual operator commands are defined in [`PLAN.md`](PLAN.md): `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just logs`, `just backup`, `just down`. These **will be implemented in W00-D**, so do not expect them to work from this planning scaffold.
+
+## Structure
+
+- `AGENTS.md`: lead/subagent working agreement and quality bar.
+- `PLAN.md`: architecture, project decisions, wave status and definition of done.
+- `wave/`: wave tasks, validation gates, delegation briefs and evidence.
+- `docs/contracts/`: frozen interfaces enabling parallel changes.
+- `infra/terraform/`: provider-managed Docker networks and durable volumes (W00-B).
+- `infra/compose/`: service lifecycle and modular Compose definitions (W00-C, W01).
+- `services/`: Forge orchestration/API workers (W03).
+- `config/`, `agents/`, `scripts/`, `tests/`: delegated implementation areas.
+
+## Security and state
+
+Configuration templates are versioned. Local credentials, Terraform state, runtime volumes, source-code clones and Obsidian vault data are not part of this repository. Agent workloads do not inherit Docker socket access or platform-administrator tokens. The detailed boundaries are in [`docs/contracts/security.md`](docs/contracts/security.md).

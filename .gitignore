@@ -1,0 +1,39 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+**/*.secret
+**/secrets/
+**/*credentials*
+*.pem
+*.key
+*.p12
+
+# Terraform local data and state
+**/.terraform/
+**/terraform.tfstate
+**/terraform.tfstate.*
+**/crash.log
+**/crash.*.log
+**/*.tfplan
+*.tfvars
+*.tfvars.json
+
+# Runtime, logs, cloned repositories, vault data, backups
+.runtime/
+.data/
+data/
+repos/
+workspaces/
+vault/
+backups/
+logs/
+*.log
+
+# IDE and OS
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+.pytest_cache/
+*.pyc
