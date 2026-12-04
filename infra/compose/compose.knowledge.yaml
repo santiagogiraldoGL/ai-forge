@@ -1,0 +1,106 @@
+# Knowledge module (W01-D): Obsidian (vault GUI + MCP access path) and PageIndex (document indexing).
+# Services and their secrets only; networks and volumes come from compose.yaml (external, Terraform-managed).
+# No ports are published and no Docker socket is mounted: Traefik (identity module) is the only edge entry.
+# Required variables, secrets, bootstrap and the Obsidian/PageIndex caveats: config/knowledge/README.md.
+# Image tag and digest verified with `docker buildx imagetools inspect`.
+
+x-knowledge-hardening: &knowledge-hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  # Obsidian desktop in a browser (linuxserver Selkies image: GUI on 3000 http / 3001 https) plus the
+  # "Local REST API with MCP" plugin. The plugin serves the vault MCP endpoint at
+  # https://obsidian:27124/mcp/ (Authorization: Bearer <obsidian_api_key>) on the app network.
+  # This service is the ONLY one that mounts the vault volume: the plugin data.json in the vault
+  # holds the API key. Other services reach the vault through the MCP endpoint only.
+  obsidian:
+    <<: *knowledge-hardening
+    # lscr.io/linuxserver/obsidian:1.15.1 is the same image (digest sha256:de893836...77803).
+    image: lscr.io/linuxserver/obsidian:v1.15.1-ls156
+    # The linuxserver init chowns /config and /vault and drops to PUID:PGID with s6; nothing else is needed.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    environment:
+      PUID: ${OBSIDIAN_PUID:-1000}
+      PGID: ${OBSIDIAN_PGID:-1000}
+      TZ: ${OBSIDIAN_TZ:-Etc/UTC}
+      CUSTOM_USER: forge
+      FILE__PASSWORD: /run/secrets/obsidian_gui_password
+    secrets:
+      - obsidian_api_key
+      - obsidian_gui_password
+    volumes:
+      - vault:/vault
+      - ${FORGE_DATA_DIR:?set FORGE_DATA_DIR in .env}/knowledge/obsidian-config:/config
+      - ../../config/knowledge/obsidian/init/10-forge-obsidian.sh:/custom-cont-init.d/10-forge-obsidian.sh:ro
+      - ../../config/knowledge/obsidian/init/seed-local-storage.py:/opt/forge/seed-local-storage.py:ro
+    shm_size: 1gb
+    mem_limit: ${OBSIDIAN_MEMORY_LIMIT:-2g}
+    cpus: ${OBSIDIAN_CPUS:-2.0}
+    pids_limit: 1024
+    networks:
+      - app
+      - edge
+    healthcheck:
+      # Plugin API root answers 200 without credentials; it only runs once the pinned plugin is
+      # installed (checksum-verified), enabled in Obsidian and seeded with the API key.
+      test: ["CMD-SHELL", "curl -ksf -o /dev/null https://127.0.0.1:27124/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    labels:
+      # Route is declared but disabled: the integration wave enables it behind Authelia.
+      # Only the browser GUI (3000) may be routed; never route 27124 (MCP) through Traefik.
+      traefik.enable: "false"
+      traefik.http.routers.obsidian.rule: "Host(`vault.forge.localhost`)"
+      traefik.http.services.obsidian.loadbalancer.server.port: "3000"
+
+  # PageIndex document processing: indexes prepared text-based PDFs found under /projects (read-only).
+  # No server port: it is driven with `docker compose exec pageindex forge-pageindex index <path>`.
+  pageindex:
+    <<: *knowledge-hardening
+    build:
+      context: ../../config/knowledge/pageindex
+    image: ai-forge/pageindex:0.8.4
+    read_only: true
+    user: "${PAGEINDEX_UID:-1000}:${PAGEINDEX_GID:-1000}"
+    cap_drop: [ALL]
+    init: true
+    environment:
+      PAGEINDEX_LLM_PROVIDER: ${PAGEINDEX_LLM_PROVIDER:-openai}
+      PAGEINDEX_INDEX_MODEL: ${PAGEINDEX_INDEX_MODEL:-}
+    secrets:
+      - pageindex_llm_api_key
+    volumes:
+      # Shared project clones, read-only: indexing never writes into repositories.
+      - type: volume
+        source: projects
+        target: /projects
+        read_only: true
+      # Index storage (no external volume exists for it in the platform contract).
+      - ${FORGE_DATA_DIR:?set FORGE_DATA_DIR in .env}/knowledge/pageindex:/data
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    mem_limit: ${PAGEINDEX_MEMORY_LIMIT:-1g}
+    cpus: ${PAGEINDEX_CPUS:-1.0}
+    pids_limit: 256
+    networks:
+      - app
+    healthcheck:
+      # Verifies mounts and the installed SDK. Passes with an empty LLM key.
+      test: ["CMD", "/usr/local/bin/forge-pageindex", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+secrets:
+  obsidian_api_key:
+    file: ../../.runtime/secrets/knowledge/obsidian_api_key
+  obsidian_gui_password:
+    file: ../../.runtime/secrets/knowledge/obsidian_gui_password
+  pageindex_llm_api_key:
+    file: ../../.runtime/secrets/knowledge/pageindex_llm_api_key

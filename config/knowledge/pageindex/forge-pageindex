@@ -1,0 +1,162 @@
+#!/usr/local/bin/python3
+"""forge-pageindex: constrained entry point to PageIndex for the ai-forge knowledge module.
+
+Commands:
+  idle                 stay alive (container default command)
+  healthcheck          verify mounts and the installed SDK; needs no LLM key
+  index <relative.pdf> index one text-based PDF found under /projects (needs an LLM key)
+  list                 list the documents indexed so far
+
+Input contract: the argument is a path RELATIVE to the read-only projects mount. Absolute paths,
+`..` components, symlinks that leave the mount, non-.pdf names and files without a PDF header are
+rejected before PageIndex sees them.
+"""
+import importlib.metadata
+import importlib.util
+import json
+import os
+import signal
+import sys
+from pathlib import Path
+
+PROJECTS_ROOT = Path(os.environ.get("PAGEINDEX_PROJECTS_DIR", "/projects"))
+DATA_ROOT = Path(os.environ.get("PAGEINDEX_DATA_DIR", "/data"))
+STORAGE_PATH = DATA_ROOT / "index"
+KEY_FILE = Path(os.environ.get("PAGEINDEX_LLM_API_KEY_FILE", "/run/secrets/pageindex_llm_api_key"))
+PROVIDER_ENV = {
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+}
+PDF_MAGIC = b"%PDF-"
+
+EXIT_USAGE = 2
+EXIT_NO_KEY = 3
+EXIT_REJECTED = 4
+EXIT_UNHEALTHY = 1
+
+
+def die(message: str, code: int) -> None:
+    print(f"forge-pageindex: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def resolve_project_pdf(relative_name: str) -> Path:
+    """Return the real path of a PDF under PROJECTS_ROOT, or exit with EXIT_REJECTED."""
+    if not relative_name or "\x00" in relative_name:
+        die("empty or invalid path", EXIT_REJECTED)
+    candidate = Path(relative_name)
+    if candidate.is_absolute():
+        die("absolute paths are rejected; pass a path relative to /projects", EXIT_REJECTED)
+    if ".." in candidate.parts:
+        die("path traversal ('..') is rejected", EXIT_REJECTED)
+    if candidate.suffix.lower() != ".pdf":
+        die("only .pdf files are supported (text-based PDF); see config/knowledge/README.md", EXIT_REJECTED)
+
+    root = PROJECTS_ROOT.resolve(strict=True)
+    resolved = (root / candidate).resolve(strict=False)
+    if root != resolved and root not in resolved.parents:
+        die("path resolves outside the projects mount", EXIT_REJECTED)
+    if not resolved.is_file():
+        die(f"no such file under projects: {relative_name}", EXIT_REJECTED)
+    with resolved.open("rb") as handle:
+        if handle.read(len(PDF_MAGIC)) != PDF_MAGIC:
+            die("file does not start with a PDF header", EXIT_REJECTED)
+    return resolved
+
+
+def load_llm_key() -> None:
+    """Export the provider key from the secret file; fail clearly when it is empty."""
+    provider = os.environ.get("PAGEINDEX_LLM_PROVIDER", "openai").lower()
+    if provider not in PROVIDER_ENV:
+        die(f"PAGEINDEX_LLM_PROVIDER must be one of {sorted(PROVIDER_ENV)}", EXIT_USAGE)
+    try:
+        key = KEY_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        key = ""
+    if not key:
+        die(
+            f"no LLM API key: {KEY_FILE} is empty or missing. Put the {provider} key in "
+            ".runtime/secrets/knowledge/pageindex_llm_api_key and recreate the pageindex service. "
+            "Indexing needs a key; healthcheck and list do not.",
+            EXIT_NO_KEY,
+        )
+    os.environ[PROVIDER_ENV[provider]] = key
+
+
+def build_client():
+    from pageindex import PageIndexClient
+
+    STORAGE_PATH.mkdir(parents=True, exist_ok=True)
+    local_index = {"storage_path": str(STORAGE_PATH)}
+    index_model = os.environ.get("PAGEINDEX_INDEX_MODEL", "").strip()
+    if index_model:
+        local_index["model"] = index_model
+    return PageIndexClient(index=local_index)
+
+
+def command_idle() -> None:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+    while True:
+        signal.pause()
+
+
+def projects_is_read_only() -> bool:
+    """True when the projects mount is readable and refuses writes."""
+    if not PROJECTS_ROOT.is_dir() or not os.access(PROJECTS_ROOT, os.R_OK | os.X_OK):
+        return False
+    probe = PROJECTS_ROOT / ".forge-write-probe"
+    try:
+        with probe.open("w"):
+            pass
+    except OSError:
+        return True
+    probe.unlink(missing_ok=True)
+    return False
+
+
+def command_healthcheck() -> None:
+    problems = []
+    if not projects_is_read_only():
+        problems.append(f"{PROJECTS_ROOT} is missing, unreadable or writable")
+    if not (DATA_ROOT.is_dir() and os.access(DATA_ROOT, os.W_OK)):
+        problems.append(f"{DATA_ROOT} is not a writable directory")
+    if importlib.util.find_spec("pageindex") is None:
+        problems.append("pageindex package is not installed")
+    if problems:
+        die("; ".join(problems), EXIT_UNHEALTHY)
+    print(f"ok pageindex={importlib.metadata.version('pageindex')}")
+
+
+def command_index(arguments: list) -> None:
+    if len(arguments) != 1:
+        die("usage: forge-pageindex index <relative.pdf>", EXIT_USAGE)
+    pdf_path = resolve_project_pdf(arguments[0])
+    load_llm_key()
+    result = build_client().submit_document(str(pdf_path), wait=True)
+    print(json.dumps({"doc_id": result.get("doc_id"), "name": result.get("name")}))
+
+
+def command_list() -> None:
+    documents = build_client().list_documents()
+    print(json.dumps(documents, default=str, indent=2))
+
+
+def main(argv: list) -> None:
+    command = argv[1] if len(argv) > 1 else "idle"
+    rest = argv[2:]
+    if command == "idle" and not rest:
+        command_idle()
+    elif command == "healthcheck" and not rest:
+        command_healthcheck()
+    elif command == "index":
+        command_index(rest)
+    elif command == "list" and not rest:
+        command_list()
+    else:
+        die("usage: forge-pageindex {idle|healthcheck|index <relative.pdf>|list}", EXIT_USAGE)
+
+
+if __name__ == "__main__":
+    main(sys.argv)
