@@ -5,7 +5,7 @@ A **local-first, issue-driven agentic software factory**, designed for Docker Co
 ## Project location and state
 
 - **Destination on the developer machine:** `~/Documents/Gorilla/ai-forge`
-- **Git:** local repository; the Agentic Forge repository has no remote.
+- **Git:** GitHub remote `origin` is `gorillalogic/ai-forge` (private). Work lands through task-branch pull requests that the lead merges after validation.
 - **Current milestone:** planning and delegation scaffold established. Service implementations are specified, **not yet implemented or deployed**.
 - **Execution:** an orchestrator delegates disjoint jobs to coding subagents and validates every completion gate.
 

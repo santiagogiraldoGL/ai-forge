@@ -5,7 +5,7 @@
 
 ## Preconditions
 
-- Planning scaffold W00-A is validated (Git local-only, `AGENTS.md`, `PLAN.md`, `wave/`, `docs/contracts/`).
+- Planning scaffold W00-A is validated (Git remote `origin`, `AGENTS.md`, `PLAN.md`, `wave/`, `docs/contracts/`).
 - All implementers read `docs/contracts/platform.md` and `docs/contracts/security.md`.
 - Developer host has Docker Compose v2, Terraform, Just and Git.
 
@@ -22,11 +22,11 @@ B, C and D may begin simultaneously because `docs/contracts/platform.md` already
 
 ## Serial integration gate (lead)
 
-1. Merge or cherry-pick the subagent commits into the main local branch.
+1. Review and merge the subagent pull requests into `main`.
 2. Run Terraform formatting, `terraform init -backend=false`, `terraform validate` and `terraform plan` against Docker.
 3. Run Compose module/config validation with `.env` initialized locally.
 4. Confirm `just --list` and documented recipes; execute `just plan`/`just provision`/`just up`/`just doctor` as far as implemented by Wave 00.
-5. Confirm `git remote -v` is empty and credentials/state are not tracked.
+5. Confirm `git remote -v` shows only `origin` (`gorillalogic/ai-forge`) and credentials/state are not tracked.
 6. Record all results and any host dependencies in `wave/evidence/W00-GATE.md`.
 
 **Complete when:** Terraform and Compose validations pass, durable primitives provision successfully, operator recipes are discoverable and safe to rerun, and the evidence is recorded.

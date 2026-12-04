@@ -25,7 +25,7 @@ The lead can edit orchestration artifacts (`AGENTS.md`, `PLAN.md`, `wave/**`, `d
 - Add relevant tests, documentation and health checks in the owned paths.
 - Verify all tests and document commands/results, including failures.
 - Commit on a local task branch; report branch name and commit SHA to the lead.
-- Never add a Git remote to the `ai-forge` repository.
+- Push the task branch to `origin` (`gorillalogic/ai-forge`) and open a pull request against `main`; do not add or change remotes, and never push to `main` directly. Use the `santiagogiraldoGL` GitHub account (`GH_TOKEN=$(gh auth token --user santiagogiraldoGL)`).
 
 ### Integration agent
 
@@ -73,7 +73,7 @@ Tests must be repeatable. A passing build is not a substitute for the wave gate.
 
 ## Platform rules
 
-- `ai-forge` Git history stays local; managed Gitea project repositories are separate and may use the local Gitea remote.
+- `ai-forge` is hosted at `gorillalogic/ai-forge` on GitHub and changes merge via pull request; managed Gitea project repositories are separate and use the local Gitea remote.
 - Terraform manages Docker infrastructure primitives; Compose manages service containers; Just coordinates the operator workflow; Dockhand offers inspection and operations.
 - Agent execution uses isolated workspaces; shared project repositories provide context and controlled outputs.
 - PageIndex reads prepared supported documentation inputs; source-code lookup initially uses Git/filesystem-aware tools.

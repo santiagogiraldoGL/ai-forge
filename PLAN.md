@@ -1,7 +1,7 @@
 # Agentic Forge — Master Plan
 
 **Target path:** `~/Documents/Gorilla/ai-forge`  
-**Git policy:** local-only repository with no remote  
+**Git policy:** GitHub-hosted (`gorillalogic/ai-forge`); changes land via task-branch pull requests  
 **Runtime:** Docker Compose  
 **Provisioning:** Terraform Docker provider + Just  
 **Execution:** orchestrator delegates feature work to disjoint subagents and validates integration.
@@ -91,4 +91,4 @@ The lead integrates all disjoint contributions, runs the gate in the intended Do
 2. Forge agent runs are disposable; Git/DB/object artifacts are durable.
 3. PageIndex indexes prepared supported project documents; code navigation uses repo tools initially.
 4. Privileged Docker management is isolated from agents; changes to production-like infrastructure require explicit approval.
-5. The infrastructure Git repository has no remote and no tracked credentials, service state or clones.
+5. The infrastructure Git repository has only the `origin` GitHub remote (`gorillalogic/ai-forge`) and no tracked credentials, service state or clones.
