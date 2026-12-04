@@ -1,0 +1,17 @@
+# Obsidian GUI (vault.forge.localhost), browser port 3000 only. The MCP/REST port 27124 is never
+# routed (see config/knowledge/README.md). The GUI is protected by Authelia (forge-admins only,
+# see the access_control rules in config/identity/authelia/configuration.yml); the container's
+# own GUI password (obsidian_gui_password) is a second factor of access.
+http:
+  routers:
+    obsidian:
+      rule: 'Host(`vault.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [authelia, security-headers]
+      service: obsidian
+      tls: {}
+  services:
+    obsidian:
+      loadBalancer:
+        servers:
+          - url: 'http://obsidian:3000'

@@ -33,15 +33,17 @@ access_control:
   rules:
     - domain: 'auth.forge.localhost'
       policy: 'bypass'
-    # Operator tools without their own login (Dozzle, Dockhand): forge-admins only.
+    # Operator tools (Dozzle, Dockhand, Obsidian vault): forge-admins only.
     - domain:
         - 'logs.forge.localhost'
         - 'dockhand.forge.localhost'
+        - 'vault.forge.localhost'
       subject: 'group:forge-admins'
       policy: 'one_factor'
     - domain:
         - 'logs.forge.localhost'
         - 'dockhand.forge.localhost'
+        - 'vault.forge.localhost'
       policy: 'deny'
     - domain: '*.forge.localhost'
       policy: 'one_factor'
