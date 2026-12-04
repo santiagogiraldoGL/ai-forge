@@ -47,3 +47,7 @@ backup:
 # Stop services; volumes and networks are retained
 down:
     scripts/down.sh
+
+# One-shot bootstrap: secrets, stack, seed users/tokens/routes, smoke tests (see scripts/workshop.sh --help)
+workshop *args:
+    scripts/workshop.sh "$@"

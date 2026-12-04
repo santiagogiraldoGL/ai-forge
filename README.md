@@ -17,7 +17,18 @@ A **local-first, issue-driven agentic software factory**, designed for Docker Co
 4. Collect artifacts and validation logs; integrate and run the Wave 00 gate.
 5. Update `PLAN.md` and the wave record before starting Wave 01.
 
-The eventual operator commands are defined in [`PLAN.md`](PLAN.md): `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just logs`, `just backup`, `just down`. These **will be implemented in W00-D**, so do not expect them to work from this planning scaffold.
+The operator commands are defined in [`PLAN.md`](PLAN.md) and implemented in the `Justfile` and `scripts/`: `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just logs`, `just backup`, `just down`, plus `just workshop`.
+
+## Quick start (workshop)
+
+After `just provision` has created the Docker networks and volumes:
+
+```bash
+just workshop --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-data"
+# or: bash scripts/workshop.sh --help
+```
+
+It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/tokens, runner, routes) and runs the smoke tests. Generated logins are written to `.runtime/seed-summary.txt` (mode 600, git-ignored); supply `ANTHROPIC_API_KEY` yourself for the agents. The script is safe to re-run.
 
 ## Structure
 
