@@ -4,6 +4,10 @@
 theme: 'auto'
 
 server:
+  # Authelia writes /app/.healthcheck.env at startup; with read_only: true (compose) that write
+  # fails and startup aborts with "Errors occurred performing startup checks". The compose
+  # healthcheck (wget /api/health) replaces the image's own healthcheck.
+  disable_healthcheck: true
   address: 'tcp://:9091/'
   endpoints:
     authz:
@@ -29,6 +33,16 @@ access_control:
   rules:
     - domain: 'auth.forge.localhost'
       policy: 'bypass'
+    # Operator tools without their own login (Dozzle, Dockhand): forge-admins only.
+    - domain:
+        - 'logs.forge.localhost'
+        - 'dockhand.forge.localhost'
+      subject: 'group:forge-admins'
+      policy: 'one_factor'
+    - domain:
+        - 'logs.forge.localhost'
+        - 'dockhand.forge.localhost'
+      policy: 'deny'
     - domain: '*.forge.localhost'
       policy: 'one_factor'
 

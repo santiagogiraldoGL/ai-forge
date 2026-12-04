@@ -74,8 +74,10 @@ services:
     volumes:
       - ../../config/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
     # Positions are not persisted (no dedicated external volume exists); a restart re-tails recent logs.
+    # The tmpfs covers /var/lib/alloy (not only .../data): the image's /var/lib/alloy is mode 0770
+    # owned by the alloy user, so uid 65534 could not traverse it ("mkdir /var/lib/alloy/data: permission denied").
     tmpfs:
-      - /var/lib/alloy/data:uid=65534,gid=65534,mode=0700
+      - /var/lib/alloy:uid=65534,gid=65534,mode=0700
     depends_on:
       loki:
         condition: service_started

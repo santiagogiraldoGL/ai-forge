@@ -41,6 +41,8 @@ services:
     networks:
       - edge
       - app
+      # exec: needed only to route agents.forge.localhost to claude-api (config/identity/traefik/dynamic/50-agents.yaml).
+      - exec
     read_only: true
     user: "65532:65532"
     mem_limit: 256m

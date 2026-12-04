@@ -45,6 +45,9 @@ printf '%s' "${token}" > "${token_file}"
 unset token
 
 "${compose[@]}" up -d runner
+# run.sh reads the token file once at container start, so a runner that is already up (and
+# retrying with an empty token) must be restarted to pick up the new token.
+"${compose[@]}" restart runner
 
 for _ in $(seq 1 30); do
   if [[ -s "${runner_dir}/.runner" ]]; then

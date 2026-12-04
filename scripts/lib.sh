@@ -14,7 +14,7 @@ FORGE_ENV_FILE="${FORGE_ROOT}/.env"
 FORGE_ENV_TEMPLATE="${FORGE_ROOT}/.env.example"
 FORGE_COMPOSE_DIR="${FORGE_ROOT}/infra/compose"
 FORGE_TERRAFORM_DIR="${FORGE_ROOT}/infra/terraform"
-FORGE_RUNTIME_DIR="${FORGE_ROOT}/.runtime"
+FORGE_RUNTIME_DIR="${FORGE_RUNTIME_DIR:-${FORGE_ROOT}/.runtime}"
 FORGE_BACKUP_ROOT="${FORGE_ROOT}/backups"
 
 log()  { printf '%s\n' "$*"; }
