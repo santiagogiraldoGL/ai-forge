@@ -1,0 +1,91 @@
+{
+  "uid": "forge-service-health",
+  "title": "Forge Service Health",
+  "tags": ["ai-forge", "logs"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": { "type": "loki", "uid": "loki" },
+        "query": { "label": "service", "stream": "{log_source=\"docker\"}", "type": 1 },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".+",
+        "current": { "text": "All", "value": "$__all" },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Services emitting logs (5m)",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        { "refId": "A", "queryType": "instant", "expr": "count(sum by (service) (count_over_time({log_source=\"docker\"}[5m])))" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Error lines (5m)",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 10 } ] } }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "queryType": "instant", "expr": "sum(count_over_time({log_source=\"docker\", service=~\"$service\"} |~ \"(?i)(error|fatal|panic)\" [5m])) or vector(0)" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Log volume by service",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service) (count_over_time({log_source=\"docker\", service=~\"$service\"}[$__auto]))", "legendFormat": "{{service}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Error lines by service",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service) (count_over_time({log_source=\"docker\", service=~\"$service\"} |~ \"(?i)(error|fatal|panic)\" [$__auto]))", "legendFormat": "{{service}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "Recent errors",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 13 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" },
+      "targets": [
+        { "refId": "A", "expr": "{log_source=\"docker\", service=~\"$service\"} |~ \"(?i)(error|fatal|panic)\"" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Agent run logs (forge_run_id set)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 23 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" },
+      "targets": [
+        { "refId": "A", "expr": "{log_source=\"docker\", forge_run_id=~\".+\"}" }
+      ]
+    }
+  ]
+}

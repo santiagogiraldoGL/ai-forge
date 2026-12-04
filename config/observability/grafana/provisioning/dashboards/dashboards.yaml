@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: ai-forge
+    orgId: 1
+    folder: AI Forge
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/forge-dashboards

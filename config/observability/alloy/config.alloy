@@ -1,0 +1,57 @@
+// Alloy: ship ai-forge container logs to Loki with source labels.
+// Docker access goes through the read-only log-socket-proxy (no socket in this container).
+
+discovery.docker "forge" {
+  host             = "tcp://log-socket-proxy:2375"
+  refresh_interval = "15s"
+
+  // Only containers of the ai-forge Compose project.
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=ai-forge"]
+  }
+}
+
+discovery.relabel "forge" {
+  targets = discovery.docker.forge.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+  // Optional labels that services/agent workers may set to correlate logs.
+  rule {
+    source_labels = ["__meta_docker_container_label_ai_forge_plane"]
+    target_label  = "forge_plane"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_ai_forge_run_id"]
+    target_label  = "forge_run_id"
+  }
+}
+
+loki.source.docker "forge" {
+  host             = "tcp://log-socket-proxy:2375"
+  targets          = discovery.relabel.forge.output
+  refresh_interval = "15s"
+  labels           = {
+    log_source  = "docker",
+    forge_stack = "ai-forge",
+  }
+  forward_to = [loki.write.forge.receiver]
+}
+
+loki.write "forge" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
