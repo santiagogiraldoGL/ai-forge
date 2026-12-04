@@ -5,8 +5,9 @@
 # It writes .env values (mode 600), generates Docker secrets, starts LLDAP, seeds identity,
 # brings up the whole stack, seeds Gitea/Dockhand/Grafana, registers the runner and runs the
 # smoke tests. Safe to re-run.
-# It never edits .env.example and never prints secret values. Output is also written to
-# .runtime/workshop-<UTC timestamp>.log; generated logins go to .runtime/seed-summary.txt.
+# It never edits .env.example. Output is also written to .runtime/workshop-<UTC timestamp>.log.
+# Generated logins are saved to .runtime/seed-summary.txt and printed on the terminal at the end
+# (exercise repo: not written to the log file).
 # .runtime/ is git-ignored.
 set -uo pipefail
 
@@ -83,6 +84,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="$ROOT/.runtime/workshop-$STAMP.log"
+exec 3>&1   # fd 3 = the original terminal; used to print logins without writing them to the log
 exec > >(tee -a "$LOG") 2>&1
 
 step() { printf '\n==== %s\n' "$*"; }
@@ -208,6 +210,19 @@ done < <(find tests/smoke -mindepth 2 -type f -name '*.sh' ! -name 'lib.sh' | so
 
 step "DONE"
 echo "Smoke result: $([[ $rc_total -eq 0 ]] && echo ALL PASSED || echo FAILURES - see above)"
-bash scripts/seed.sh summary   # prints the URL list and the summary file path only, never secret values
-echo "Log: $LOG"
+bash scripts/seed.sh summary   # (re)writes the summary file and prints URLs and its path
+# This is an exercise repo with random seeded logins: show them on the terminal (fd 3) so they
+# are known. They go to the terminal only, not to the log file.
+SUMMARY_FILE="${FORGE_RUNTIME_DIR:-$ROOT/.runtime}/seed-summary.txt"
+if [[ -s "$SUMMARY_FILE" ]]; then
+  {
+    echo
+    echo "==================== SEEDED LOGINS (exercise repo; also in $SUMMARY_FILE) ===================="
+    cat "$SUMMARY_FILE"
+    echo "=============================================================================================="
+  } >&3
+else
+  echo "WARN: $SUMMARY_FILE is missing or empty; run 'bash scripts/seed.sh summary'."
+fi
+echo "Log: $LOG (does not contain the logins)"
 echo "To stop (keeps volumes/networks): just down"

@@ -28,7 +28,7 @@ just workshop --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-
 # or: bash scripts/workshop.sh --help
 ```
 
-It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/tokens, runner, routes) and runs the smoke tests. Generated logins are written to `.runtime/seed-summary.txt` (mode 600, git-ignored); supply `ANTHROPIC_API_KEY` yourself for the agents. The script is safe to re-run.
+It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/tokens, runner, routes) and runs the smoke tests. The random seeded logins are printed on the terminal at the end (this is an exercise repo) and saved to `.runtime/seed-summary.txt` (mode 600, git-ignored); they are not written to the run log. Supply `ANTHROPIC_API_KEY` yourself for the agents. The script is safe to re-run.
 
 ## Structure
 
