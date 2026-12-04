@@ -38,7 +38,6 @@ session:
     - name: 'forge_session'
       domain: 'forge.localhost'
       authelia_url: 'https://auth.forge.localhost:{{ env "FORGE_HTTPS_PORT" }}'
-      default_redirection_url: 'https://auth.forge.localhost:{{ env "FORGE_HTTPS_PORT" }}'
       expiration: '1h'
       inactivity: '15m'
 

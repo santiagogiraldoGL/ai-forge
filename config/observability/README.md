@@ -28,6 +28,10 @@ Alloy attaches these Loki labels to every line: `log_source="docker"`, `forge_st
 
 `grafana/dashboards/forge-service-health.json` (uid `forge-service-health`) is provisioned read-only into folder "AI Forge" together with the Loki datasource (uid `loki`). Panels: services emitting logs, error counts, log volume by service, recent errors, run-correlated logs.
 
+## Loki readiness
+
+The `grafana/loki` image has no shell, `wget` or `curl`, and the `loki` binary has no health flag, so the `loki` service defines no Docker healthcheck and `docker ps` never shows it as `healthy`. `alloy` and `grafana` depend on it with `condition: service_started`. Loki readiness is verified externally by probing `http://loki:3100/ready` (expects `ready`) from a probe container on the `ai-forge-app` network; `tests/smoke/observability` does this through the pinned curl probe image. Alloy retries pushes until Loki is ready, so start order is not a correctness issue.
+
 ## Required environment variables
 
 Not yet in `.env.example`; the lead reconciles.
@@ -52,6 +56,6 @@ Smoke tests reach services through an ephemeral pinned curl container on `ai-for
 ## Known uncertainties
 
 - Image tags come from registry/release listings; confirm they pull on the target host.
-- Healthchecks assume `wget` in the Loki and Grafana (Alpine) images and `bash` in Alloy. Not run (no containers started).
+- Healthcheck tooling was verified by running the images: Grafana has BusyBox `wget`, Alloy has `bash`, `grep` and `head`, Dozzle ships `/dozzle healthcheck`, and the socket proxy ships `./healthcheck`. Loki is the exception (see below).
 - Whether `-allowfrom` hostnames resolve when the proxy starts before Dozzle/Alloy exist is not confirmed in the docs read; if the proxy rejects them, switch to the `app` subnet CIDR.
 - Dozzle `healthcheck` semantics with remote hosts only are inferred from docs.

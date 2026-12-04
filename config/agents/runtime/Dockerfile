@@ -17,6 +17,8 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_AUDIT=false \
     GIT_TERMINAL_PROMPT=0
 WORKDIR /workspaces
+# Explicit 0755 directory: COPY --chmod would otherwise apply the file mode to implicit parents.
+RUN install -d -m 0755 /usr/local/lib/forge /opt/forge
 COPY --chmod=0755 entrypoint-common.sh /usr/local/lib/forge/entrypoint-common.sh
 
 FROM base AS opencode
