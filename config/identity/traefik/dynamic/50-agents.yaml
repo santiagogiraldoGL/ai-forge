@@ -1,0 +1,18 @@
+# Agents API (agents.forge.localhost) -> claude-api only (POST /v1/runs, GET /healthz).
+# claude-api enforces its own bearer token (claude_api_token), so it is deliberately NOT behind
+# forwardAuth: machine clients (the dispatcher, curl) cannot complete an interactive login.
+# Only /v1/ and /healthz are routed. opencode-api (basic auth) stays internal to the exec network.
+# Requires Traefik on the exec network (infra/compose/compose.identity.yaml).
+http:
+  routers:
+    agents:
+      rule: 'Host(`agents.forge.localhost`) && (PathPrefix(`/v1/`) || Path(`/healthz`))'
+      entryPoints: [websecure]
+      middlewares: [security-headers]
+      service: claude-api
+      tls: {}
+  services:
+    claude-api:
+      loadBalancer:
+        servers:
+          - url: 'http://claude-api:8090'

@@ -1,0 +1,26 @@
+# Observability UIs. Grafana has its own login (admin + GRAFANA_ADMIN_PASSWORD), so it is not
+# forwardAuth'd; Dozzle has no login, so it sits behind Authelia (forge-admins only, see the
+# access_control rules in config/identity/authelia/configuration.yml).
+http:
+  routers:
+    grafana:
+      rule: 'Host(`grafana.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [security-headers]
+      service: grafana
+      tls: {}
+    dozzle:
+      rule: 'Host(`logs.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [authelia, security-headers]
+      service: dozzle
+      tls: {}
+  services:
+    grafana:
+      loadBalancer:
+        servers:
+          - url: 'http://grafana:3000'
+    dozzle:
+      loadBalancer:
+        servers:
+          - url: 'http://dozzle:8080'

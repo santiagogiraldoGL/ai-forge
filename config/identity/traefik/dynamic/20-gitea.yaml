@@ -1,0 +1,17 @@
+# Gitea (git.forge.localhost). Derived from config/gitea/traefik/git-route.yaml.
+# Not behind forwardAuth: Gitea has its own login, and git-over-HTTP, the REST API, the Actions
+# runner and the MCP server authenticate with Gitea basic auth or tokens, which a browser-oriented
+# forwardAuth redirect would break. REQUIRE_SIGNIN_VIEW=true keeps anonymous users out.
+http:
+  routers:
+    gitea:
+      rule: 'Host(`git.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [security-headers]
+      service: gitea
+      tls: {}
+  services:
+    gitea:
+      loadBalancer:
+        servers:
+          - url: 'http://gitea:3000'

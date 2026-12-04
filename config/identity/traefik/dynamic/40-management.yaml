@@ -1,0 +1,16 @@
+# Dockhand (dockhand.forge.localhost). Dockhand starts with authentication disabled, so the UI is
+# protected by Authelia (forge-admins only). It reaches Docker only through the read-only
+# docker-socket-proxy on its private network.
+http:
+  routers:
+    dockhand:
+      rule: 'Host(`dockhand.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [authelia, security-headers]
+      service: dockhand
+      tls: {}
+  services:
+    dockhand:
+      loadBalancer:
+        servers:
+          - url: 'http://dockhand:3000'
