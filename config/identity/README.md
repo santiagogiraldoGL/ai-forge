@@ -5,7 +5,7 @@ Compose overlay: `infra/compose/compose.identity.yaml`.
 
 ## Boundaries
 
-- Traefik is the only service that publishes host ports: `${FORGE_BIND_ADDRESS:-127.0.0.1}:${FORGE_HTTP_PORT:-8080}` (redirects to HTTPS) and `...:${FORGE_HTTPS_PORT:-8443}`. Authelia and LLDAP join only `ai-forge-app`; Traefik joins `ai-forge-edge` and `ai-forge-app`.
+- Traefik is the only service that publishes host ports: `${FORGE_BIND_ADDRESS:-127.0.0.1}:${FORGE_HTTP_PORT:-8080}` (redirects to HTTPS) and `...:${FORGE_HTTPS_PORT:-8443}`. Authelia and LLDAP join only `ai-forge-app`; Traefik joins `ai-forge-edge`, `ai-forge-app` and (only to route `agents.forge.localhost` to `claude-api`) `ai-forge-exec`.
 - Traefik uses the **file provider**, so it needs no Docker socket. Routes live in `config/identity/traefik/dynamic/`. Later modules add their routes as extra files there and protect UIs with the `authelia@file` middleware (integration wave).
 - TLS uses Traefik's built-in self-signed default certificate. Local certificate trust (e.g. mkcert) is owned by the integration wave. The Traefik dashboard/API is disabled.
 - Hostnames: `auth.forge.localhost` (Authelia portal), `lldap.forge.localhost` (LLDAP admin UI, its own login; an addition to the contract hostname list, needed so operators can create the Authelia bind user).
@@ -32,13 +32,28 @@ config/identity/scripts/generate-secrets.sh
 
 Files: `lldap_jwt_secret`, `lldap_key_seed`, `lldap_admin_password`, `authelia_ldap_bind_password`, `authelia_session_secret`, `authelia_storage_encryption_key`, `authelia_reset_password_jwt_secret`. Existing files are never overwritten. Changing `lldap_key_seed` or the Authelia storage key after first start breaks existing data.
 
-## First-run bootstrap (manual)
+## First-run bootstrap (automated)
 
-1. `generate-secrets.sh`, then create the two data directories under `$FORGE_DATA_DIR/identity/`.
-2. Start LLDAP, then open `https://lldap.forge.localhost:8443` and log in as `admin` with the contents of `lldap_admin_password`.
-3. Create user `authelia`, set its password to the contents of `authelia_ldap_bind_password`, and add it to group `lldap_strict_readonly`.
-4. Create real users (and groups such as `forge-admins`) for the UIs.
-5. Start the stack; Authelia is healthy once its LDAP bind works.
+`.runtime/workshop.sh` (or the commands below) does everything; no manual LLDAP clicks are needed.
+
+```bash
+config/identity/scripts/generate-secrets.sh                 # secrets (existing files are kept)
+mkdir -p "$FORGE_DATA_DIR"/identity/{authelia,lldap}
+docker compose ... up -d lldap                              # phase 1: only the directory
+scripts/seed.sh identity                                    # creates the bind user, groups, users
+just up                                                     # phase 2: full stack, Authelia now binds
+```
+
+`scripts/seed.sh identity` is idempotent and uses LLDAP's GraphQL API and `lldap_set_password` inside the lldap container. It creates:
+
+- user `authelia` (password from `authelia_ldap_bind_password`, group `lldap_strict_readonly`): the bind user;
+- groups `forge-admins` and `forge-users`;
+- users `forge-admin` (forge-admins) and `developer` (forge-users) with generated passwords;
+- `admin` is LLDAP's own administrator (password in `lldap_admin_password`).
+
+Generated passwords and tokens are written once to `.runtime/seed-summary.txt` (mode 600, git-ignored; `FORGE_RUNTIME_DIR` overrides the directory). Route files for the other modules live in `traefik/dynamic/` (`20-gitea`, `30-observability`, `40-management`, `50-agents`, `60-knowledge`); `logs`, `dockhand` and `vault` are restricted to `forge-admins` by the Authelia access rules.
+
+Authelia starts only after the bind works, but a missing bind user is not the only way it can fail. Authelia writes `/app/.healthcheck.env` at startup, which fails on a read-only root filesystem and aborts with the unspecific "Errors occurred performing startup checks". `server.disable_healthcheck: true` in `authelia/configuration.yml` avoids that; the compose healthcheck (`wget /api/health`) is what Docker uses.
 
 ## Validation
 

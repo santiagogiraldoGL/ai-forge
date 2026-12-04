@@ -10,7 +10,7 @@ Compose overlay: `infra/compose/compose.scm.yaml` (services `postgres`, `gitea`,
 - Durable data: PostgreSQL on volume `ai-forge-postgres`; Gitea repositories and attachments on `ai-forge-gitea`; runner registration state on the host bind `$FORGE_DATA_DIR/scm/runner` (no external volume exists for it in the platform contract).
 - PostgreSQL is a shared instance: the `gitea` database and role are created by `postgres/init/10-gitea-database.sh` on first initialisation. Later modules (Forge) add their own databases and roles, never reuse `gitea`.
 - No Docker socket anywhere in this module and nothing is privileged. The runner image is the plain `gitea/runner` image (no bundled Docker daemon) and runs jobs in **host mode** (label `forge-host:host`), as the unprivileged `FORGE_SCM_UID` inside the runner container. Host-mode jobs are not isolated from each other or from the runner's data: run only trusted repositories on it. Container-based job isolation would need a Docker daemon, which this module deliberately excludes; an approved privileged pipeline is out of scope here.
-- The Traefik route for `git.forge.localhost` is provided as `traefik/git-route.yaml` but is not active (Traefik reads only `config/identity/traefik/dynamic/`). The integration wave copies it there.
+- The Traefik route for `git.forge.localhost` is active as `config/identity/traefik/dynamic/20-gitea.yaml` (adapted from `traefik/git-route.yaml`, kept as the template). It is deliberately not behind forwardAuth: git-over-HTTP, the API, the runner and MCP use Gitea basic auth or tokens.
 
 ## Required environment variables
 
@@ -21,7 +21,7 @@ Compose overlay: `infra/compose/compose.scm.yaml` (services `postgres`, `gitea`,
 | `FORGE_SCM_UID` / `FORGE_SCM_GID` | no | `1000` / `1000` | Runner container user; must own `$FORGE_DATA_DIR/scm/runner`. |
 | `GITEA_RUNNER_NAME` | no | `forge-runner-1` | Runner name shown in Gitea. |
 | `GITEA_RUNNER_LABELS` | no | `forge-host:host` | Comma-separated runner labels (host mode). Workflows use `runs-on: forge-host`. |
-| `GITEA_MCP_ACCESS_TOKEN` | no | empty | Gitea personal access token for the MCP server. Empty until the Wave 02 bootstrap creates a scoped token. Never commit it. |
+| `GITEA_MCP_ACCESS_TOKEN` | no | empty | Gitea personal access token for the MCP server. Written to `.env` by `scripts/seed.sh services` (read-only token of `forge-worker`). Never commit it. |
 | `GITEA_MCP_READONLY` | no | `true` | Hide MCP write tools. Set `false` only for an approved write-capable token. |
 
 None are secrets except `GITEA_MCP_ACCESS_TOKEN`. Add them to `.env.example`/`.env` (not touched by this task).
@@ -40,9 +40,9 @@ Files: `postgres_password`, `gitea_db_password`, `gitea_secret_key` (generated, 
 
 1. `config/gitea/scripts/generate-secrets.sh`
 2. Start the module: `docker compose -p ai-forge -f infra/compose/compose.yaml -f infra/compose/compose.scm.yaml up -d postgres gitea gitea-mcp` (or the full Just list). The `runner` container also starts and waits (it retries registration every 5 s) until a token exists.
-3. Create the Gitea admin and tokens (Wave 02 bootstrap): `docker compose ... exec gitea gitea admin user create --admin ...`.
-4. `config/gitea/scripts/register-runner.sh` (needs `FORGE_DATA_DIR`): waits for Gitea healthy, runs `gitea actions generate-runner-token`, writes the token to the secret file, starts the runner and waits for `/data/.runner`. Re-running is a no-op once registered (`--force` re-registers).
-5. Put a scoped token in `GITEA_MCP_ACCESS_TOKEN` and recreate `gitea-mcp`. Endpoint inside the stack: `http://gitea-mcp:8080/mcp` (POST), health `/healthz`.
+3. Seed Gitea: `scripts/seed.sh services` (idempotent) creates the admin `forge-admin` and bot `forge-worker`, the admin/worker/MCP tokens, org `forge`, team `workers`, the sample repo `forge/hello-forge`, registers the runner (step 4) and recreates `gitea-mcp` with its token (step 5). Generated values go to `.runtime/seed-summary.txt`.
+4. `config/gitea/scripts/register-runner.sh` (run by the seed; needs `FORGE_DATA_DIR`): waits for Gitea healthy, runs `gitea actions generate-runner-token`, writes the token to the secret file, starts the runner and waits for `/data/.runner`. It restarts the runner after writing the token, because the image reads the token file only at container start. Re-running is a no-op once registered (`--force` re-registers).
+5. `GITEA_MCP_ACCESS_TOKEN` and the `gitea-mcp` recreate are done by the seed. Endpoint inside the stack: `http://gitea-mcp:8080/mcp` (POST), health `/healthz`.
 
 If the postgres volume already existed before the first run (init scripts only run on an empty volume), run the init script manually: `docker compose ... exec -T postgres sh /docker-entrypoint-initdb.d/10-gitea-database.sh`. It is idempotent.
 

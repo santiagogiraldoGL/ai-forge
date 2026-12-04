@@ -19,7 +19,11 @@ Route: `dockhand.forge.localhost` through the identity module's Traefik (labels 
 - Deviation from the overlay convention: that network is declared in this overlay (not Terraform-managed) because the three external networks would otherwise let agents on `app`/`exec` reach the proxy. Lead may move it into Terraform later.
 - Enabling operations is an explicit opt-in in `.env` (see variables). Note that `POST=1` allows creating containers, which is effectively host-level power; only enable it for an operator session and revert. Stack deployment from Dockhand needs `POST=1` plus more API groups than the default grants.
 
-## First-run setup (manual, one time)
+## First-run setup (automated)
+
+`scripts/seed.sh services` registers the Docker environment `ai-forge` (`docker-socket-proxy:2375`, plain HTTP) through Dockhand's API and checks that containers are listed; steps 2 and 3 below are therefore done for you. Authentication (step 1) is intentionally left disabled: the route `config/identity/traefik/dynamic/40-management.yaml` puts Dockhand behind Authelia, restricted to `forge-admins`. Enable Dockhand's own authentication in Settings only if you want a second login.
+
+Manual equivalent:
 
 1. Dockhand starts with authentication disabled. Before routing it beyond loopback, enable authentication in Dockhand (Settings > Authentication) and/or attach the Authelia middleware (W02).
 2. Dockhand's built-in "local" environment expects `/var/run/docker.sock`, which is intentionally absent. Add an environment of type direct TCP/Docker API pointing at host `docker-socket-proxy`, port `2375`, no TLS (private internal network).

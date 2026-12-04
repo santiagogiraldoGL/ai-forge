@@ -13,7 +13,7 @@ Both are built from `config/agents/runtime/Dockerfile` (targets `opencode`, `cla
 
 ## Isolation model
 
-- **No Docker socket, no published ports, `exec` network only.** Gitea and `gitea-mcp` are also on `exec`, so agents can clone/push and call MCP without reaching Postgres or other `app` services. No Traefik route is declared (Traefik is on `edge`+`app`); the Wave 02/03 dispatcher joins `exec` to call these APIs, or the integration task decides on an authenticated route for `agents.forge.localhost`.
+- **No Docker socket, no published ports, `exec` network only.** Gitea and `gitea-mcp` are also on `exec`, so agents can clone/push and call MCP without reaching Postgres or other `app` services. `claude-api` is routed at `https://agents.forge.localhost` (only `/v1/` and `/healthz`, `config/identity/traefik/dynamic/50-agents.yaml`) without forwardAuth, because it enforces its own bearer token; Traefik therefore also joins `exec`. `opencode-api` stays internal. The Wave 03 dispatcher can use either path.
 - **Per-run workspaces.** Each run uses `/workspaces/<run_id>` on a tmpfs (`FORGE_AGENT_WORKSPACE_SIZE`, default 1g, counted against the memory limit). `claude-api` creates it with mode 0700, refuses to reuse a run ID (409), clones the project into it, and deletes it afterwards (`FORGE_KEEP_WORKSPACES=true` keeps it for debugging). Durable output leaves only through `git push` to Gitea.
 - **Shared projects are read-only.** The `ai-forge-projects` volume is mounted read-only at `/projects` and is only a clone source (`project` field of a run). Agents never write to it.
 - **Bounded.** Per container: `FORGE_AGENT_MEMORY_LIMIT` (3g), `FORGE_AGENT_CPUS` (2.0), 512 pids, `FORGE_AGENT_MAX_CONCURRENT_RUNS` (2, then HTTP 429). Per run (from `agents/policies/roles.json`): max turns, wall-clock timeout (SIGKILL of the process group), budget cap in USD, 5 MB output cap.
@@ -65,7 +65,7 @@ Secret files in `.runtime/secrets/agents/` (create with the script above):
 | `opencode_server_password` | generated | `opencode-api` basic auth |
 | `claude_api_token` | generated | `claude-api` bearer token (the dispatcher needs a copy) |
 | `anthropic_api_key` | operator (`ANTHROPIC_API_KEY`) | model access in both services; empty = no model calls (`claude-api` returns 503) |
-| `gitea_worker_token` | Wave 02 bootstrap (`FORGE_GITEA_WORKER_TOKEN`) | scoped Gitea token for pushing `work/*` branches; empty = no push |
+| `gitea_worker_token` | `scripts/seed.sh services` (token of Gitea user `forge-worker`; the agent containers are restarted to load it) | scoped Gitea token for pushing `work/*` branches; empty = no push |
 
 Secret files are 0644 inside a 0700 directory so the unprivileged container user can read the bind mount on Linux.
 
