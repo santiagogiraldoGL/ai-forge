@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Self-tests for the operator scripts. Uses a scratch root and fake docker/terraform
+# shims, so it never touches the host Docker daemon or real Terraform state.
+set -uo pipefail
+
+SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRATCH="$(mktemp -d)"
+trap 'rm -rf "$SCRATCH"' EXIT
+
+passed=0; failed=0
+check() { # description, shell expression evaluated in the current shell
+  local description="$1" expression="$2"
+  if eval "$expression"; then passed=$((passed + 1)); echo "ok   - ${description}"; else failed=$((failed + 1)); echo "FAIL - ${description}"; fi
+}
+
+new_root() { # creates a scratch repo with scripts and shims; prints its path
+  local root="${SCRATCH}/root-$1"
+  mkdir -p "$root/scripts" "$root/infra/compose" "$root/shim"
+  cp "$SOURCE_ROOT"/scripts/*.sh "$root/scripts/"
+  printf '.env\n.runtime/\nbackups/\n' > "$root/.gitignore"
+  git -C "$root" init -q
+  cat > "$root/shim/docker" <<'SHIM'
+#!/usr/bin/env bash
+echo "docker $*" >> "${FAKE_LOG}"
+case "$1 $2" in
+  "compose version"|"info ") exit 0 ;;
+  "network inspect"|"volume inspect") case " ${FAKE_RESOURCES:-} " in *" $3 "*) exit 0 ;; *) exit 1 ;; esac ;;
+esac
+exit 0
+SHIM
+  printf '#!/usr/bin/env bash\necho "terraform $*" >> "${FAKE_LOG}"\n' > "$root/shim/terraform"
+  chmod +x "$root/shim/docker" "$root/shim/terraform"
+  echo "$root"
+}
+
+run_in() { # root, script, args... ; sets OUTPUT and STATUS
+  local root="$1" script="$2"; shift 2
+  OUTPUT="$(FORGE_ROOT="$root" FAKE_LOG="$root/fake.log" PATH="$root/shim:$PATH" bash "$root/scripts/$script" "$@" 2>&1)"
+  STATUS=$?
+}
+
+# init: missing template, create, idempotent
+root="$(new_root init)"
+run_in "$root" init.sh
+check "init fails with actionable error when .env.example is missing" 'test "$STATUS" -ne 0 -a -z "$(echo "$OUTPUT" | grep -v '\''W00-C'\'' | grep ERROR)"'
+printf 'FORGE_HTTP_PORT=8080\nSECRET_PLACEHOLDER=change-me\n' > "$root/.env.example"
+run_in "$root" init.sh
+check "init creates .env from template" 'test "$STATUS" -eq 0 -a -f "$root/.env"'
+check "init sets .env mode 600" 'test "$(stat -f %Lp "$root/.env" 2>/dev/null || stat -c %a "$root/.env")" = "600"'
+echo "EXTRA=keep-me" >> "$root/.env"
+run_in "$root" init.sh
+check "init rerun succeeds and does not overwrite .env" 'grep -q EXTRA=keep-me "$root/.env"'
+check ".env is not tracked or stageable" 'test -z "$(git -C "$root" add -A --dry-run | grep -F '\''.env'\'' | grep -v '\''.env.example'\'')"'
+printf 'FORGE_DATA_DIR=relative/path\n' > "$root/.env"
+run_in "$root" init.sh
+check "init rejects relative FORGE_DATA_DIR" 'test "$STATUS" -ne 0'
+printf 'FORGE_DATA_DIR=/proc/nonexistent/forge-data\n' > "$root/.env"
+run_in "$root" init.sh
+check "init warns but succeeds when FORGE_DATA_DIR cannot be created" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -q "cannot create FORGE_DATA_DIR"'
+
+# compose file ordering and absence handling
+root="$(new_root compose)"
+printf 'X=1\n' > "$root/.env"
+run_in "$root" up.sh
+check "up fails clearly when compose.yaml is absent" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q W00-C'
+touch "$root/infra/compose/compose.yaml" "$root/infra/compose/compose.obs.yaml" "$root/infra/compose/compose.identity.yaml"
+run_in "$root" up.sh
+check "up fails with provision hint when resources are missing" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q '\''just provision'\'''
+export_resources="ai-forge-edge ai-forge-app ai-forge-exec ai-forge-projects ai-forge-vault ai-forge-gitea ai-forge-postgres ai-forge-grafana ai-forge-loki ai-forge-dockhand"
+FAKE_RESOURCES="$export_resources" run_in "$root" up.sh
+order="$(grep 'compose' "$root/fake.log" | grep ' up ' | grep -o 'compose[.a-z]*yaml' | tr '\n' ' ')"
+check "up uses base then sorted overlays" 'test "$order" = "compose.yaml compose.identity.yaml compose.obs.yaml "'
+check "up uses project name ai-forge" 'grep -q -- '\''--project-name ai-forge'\'' "$root/fake.log"'
+
+# down never removes volumes
+: > "$root/fake.log"
+run_in "$root" down.sh
+check "down succeeds" 'test "$STATUS" -eq 0'
+check "down does not pass volume removal flags" 'test -z "$(grep -E '\'' (-v|--volumes)( |$)'\'' "$root/fake.log")"'
+run_in "$root" down.sh -v
+check "down rejects arguments" 'test "$STATUS" -ne 0'
+
+# env file required
+rm "$root/.env"
+run_in "$root" up.sh
+check "up requires .env with init hint" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q '\''just init'\'''
+
+# plan/provision: missing terraform config
+run_in "$root" plan.sh
+check "plan fails clearly when terraform config is absent" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q W00-B'
+mkdir -p "$root/infra/terraform"; touch "$root/infra/terraform/main.tf"
+run_in "$root" provision.sh --destroy
+check "provision rejects option-like arguments" 'test "$STATUS" -ne 0'
+
+# bootstrap and doctor are honest
+printf 'X=1\n' > "$root/.env"
+run_in "$root" bootstrap.sh
+check "bootstrap reports NOT IMPLEMENTED and zero steps" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -q '\''NOT IMPLEMENTED'\'' && echo "$OUTPUT" | grep -q '\''0 steps'\'''
+run_in "$root" doctor.sh
+check "doctor fails when networks/volumes are missing" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q '\''FAIL     network ai-forge-edge'\'''
+FAKE_RESOURCES="$export_resources" run_in "$root" doctor.sh
+check "doctor shows service checks as PENDING, never PASS" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -q '\''PENDING  Gitea'\'' && ! echo "$OUTPUT" | grep -q '\''PASS     Gitea'\'''
+
+# backup reports availability
+FAKE_RESOURCES="ai-forge-vault" run_in "$root" backup.sh
+check "backup lists available and skipped modules" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -q '\''Available persistence modules: ai-forge-vault'\'' && echo "$OUTPUT" | grep -q '\''Not available'\'''
+check "backup output stays under backups/" 'test -d "$root/backups"'
+run_in "$root" backup.sh
+check "backup with no volumes fails with provision hint" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q '\''just provision'\'''
+
+echo "passed=${passed} failed=${failed}"
+[ "$failed" -eq 0 ]
