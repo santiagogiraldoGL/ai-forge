@@ -1,0 +1,103 @@
+# Management overlay (W01-F): Dockhand plus a read-only-by-default Docker socket proxy.
+# Services only. Uses the base file's external network key `edge` and volume key `dockhand`.
+# Exception documented in config/management/README.md: the private `docker-api` network below is
+# internal-only and exists so agents on `app`/`exec` can never reach the Docker API proxy.
+# Variables (see config/management/README.md): DOCKHAND_ENCRYPTION_KEY (required) and optional
+# FORGE_DOCKER_SOCKET_PATH, DOCKHAND_PROXY_POST, DOCKHAND_PROXY_ALLOW_START/STOP/RESTARTS.
+
+services:
+  # The ONLY container in the stack that mounts the host Docker socket (read-only bind mount),
+  # and it exposes a filtered API on the private docker-api network only. No published ports.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: info
+      # Read access Dockhand needs for visibility.
+      PING: "1"
+      VERSION: "1"
+      EVENTS: "1"
+      INFO: "1"
+      SYSTEM: "1"
+      CONTAINERS: "1"
+      IMAGES: "1"
+      NETWORKS: "1"
+      VOLUMES: "1"
+      # Write access is off by default (only GET/HEAD allowed). Opt in via .env for operations.
+      POST: ${DOCKHAND_PROXY_POST:-0}
+      ALLOW_START: ${DOCKHAND_PROXY_ALLOW_START:-0}
+      ALLOW_STOP: ${DOCKHAND_PROXY_ALLOW_STOP:-0}
+      ALLOW_RESTARTS: ${DOCKHAND_PROXY_ALLOW_RESTARTS:-0}
+      # Never granted.
+      AUTH: "0"
+      SECRETS: "0"
+      EXEC: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      CONFIGS: "0"
+      PLUGINS: "0"
+      SERVICES: "0"
+      SWARM: "0"
+      TASKS: "0"
+      NODES: "0"
+      SESSION: "0"
+      DISTRIBUTION: "0"
+      GRPC: "0"
+    volumes:
+      - ${FORGE_DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2375/_ping || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+
+  dockhand:
+    image: fnsys/dockhand:v1.0.60
+    restart: unless-stopped
+    depends_on:
+      docker-socket-proxy:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      DATA_DIR: /app/data
+      ENCRYPTION_KEY: ${DOCKHAND_ENCRYPTION_KEY:?set in .env}
+    volumes:
+      - dockhand:/app/data
+    networks:
+      - edge
+      - docker-api
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      # Route is exposed by the identity module's Traefik; W02 attaches the Authelia middleware.
+      traefik.enable: "true"
+      traefik.docker.network: ai-forge-edge
+      traefik.http.routers.dockhand.rule: Host(`dockhand.forge.localhost`)
+      traefik.http.services.dockhand.loadbalancer.server.port: "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:3000/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+
+networks:
+  # Private, non-routable network shared only by Dockhand and the socket proxy.
+  docker-api:
+    name: ai-forge-docker-api
+    internal: true
