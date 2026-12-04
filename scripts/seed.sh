@@ -9,8 +9,10 @@
 #   scripts/seed.sh all        both, in order (the stack must already be up)
 #   scripts/seed.sh summary      only rewrite seed-summary.txt and print the URL list
 #
-# Extension point: Obsidian vault / PageIndex (W01-D) is not merged yet. When it lands, add
-# scripts/seed/knowledge.sh (a seed_knowledge function) and call it from the services phase below.
+# Knowledge (W01-D): nothing needs API seeding. Its secrets come from
+# config/knowledge/scripts/generate-secrets.sh and its route is config/identity/traefik/dynamic/60-knowledge.yaml.
+# If a real seed step appears (for example vault notes through the MCP endpoint), add
+# scripts/seed/knowledge.sh and call it from the services phase.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/seed/lib.sh"
 . "${SEED_DIR}/identity.sh"
@@ -31,7 +33,6 @@ case "$phase" in
     seed_gitea
     seed_dockhand
     seed_grafana
-    # seed_knowledge  # extension point: W01-D (Obsidian/PageIndex), not merged yet
     seed_write_summary
     seed_print_summary
     ;;

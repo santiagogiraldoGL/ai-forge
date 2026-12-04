@@ -22,6 +22,7 @@ Gitea             https://git.forge.localhost:${port}
 Grafana           https://grafana.forge.localhost:${port}
 Dozzle (logs)     https://logs.forge.localhost:${port}   (Authelia, forge-admins)
 Dockhand          https://dockhand.forge.localhost:${port}   (Authelia, forge-admins)
+Obsidian vault    https://vault.forge.localhost:${port}   (Authelia, forge-admins; GUI password below)
 Agents API        https://agents.forge.localhost:${port}   (claude-api: /v1/runs with bearer token, /healthz)
 EOF
 }
@@ -64,6 +65,9 @@ seed_write_summary() {
       else
         echo "Anthropic API key                                     NOT SET: you must supply it (ANTHROPIC_API_KEY, see config/agents/README.md)"
       fi
+      echo
+      echo "## Obsidian (knowledge)"
+      echo "GUI password   $(summary_value "${FORGE_RUNTIME_DIR}/secrets/knowledge/obsidian_gui_password")"
       echo
       echo "## Dockhand"
       echo "No separate login: access is gated by Authelia (forge-admins). Docker environment 'ai-forge' is pre-registered."
