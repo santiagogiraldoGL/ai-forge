@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "roles": {
+    "implementer": {
+      "definition": "implementer",
+      "allowed_tools": [
+        "Read", "Glob", "Grep", "Edit", "Write",
+        "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git add *)",
+        "Bash(git commit *)", "Bash(git switch *)", "Bash(git checkout -b *)", "Bash(git push origin *)",
+        "Bash(npm test *)", "Bash(npm run *)", "Bash(npx *)", "Bash(node *)", "Bash(python3 *)",
+        "Bash(ls *)", "Bash(mkdir *)"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1800,
+      "max_budget_usd": 5
+    },
+    "reviewer": {
+      "definition": "reviewer",
+      "allowed_tools": [
+        "Read", "Glob", "Grep",
+        "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)", "Bash(ls *)"
+      ],
+      "max_turns": 25,
+      "timeout_seconds": 900,
+      "max_budget_usd": 3
+    },
+    "planner": {
+      "definition": "planner",
+      "allowed_tools": [
+        "Read", "Glob", "Grep",
+        "Bash(git status *)", "Bash(git log *)", "Bash(ls *)"
+      ],
+      "max_turns": 20,
+      "timeout_seconds": 600,
+      "max_budget_usd": 2
+    }
+  }
+}

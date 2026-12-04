@@ -1,0 +1,105 @@
+# Agents module (W01-C): OpenCode headless server and Claude Code run API.
+# Services and their secrets only; networks and the projects volume come from compose.yaml.
+# Both services live on `exec` ONLY: they reach Gitea/gitea-mcp (also on exec) but not Postgres
+# or other `app` services, and they have no published ports and no Docker socket.
+# The forge dispatcher (Wave 03) joins `exec` to call them; no Traefik route is declared
+# (Traefik is on edge+app), see config/agents/README.md.
+# Required variables, secrets and bootstrap: config/agents/README.md.
+
+x-agent-hardening: &agent-hardening
+  restart: unless-stopped
+  init: true
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 512
+  mem_limit: ${FORGE_AGENT_MEMORY_LIMIT:-3g}
+  cpus: ${FORGE_AGENT_CPUS:-2.0}
+  networks:
+    - exec
+
+services:
+  # OpenCode headless server (HTTP API, basic auth). Port 4096, exec network only.
+  opencode-api:
+    <<: *agent-hardening
+    build:
+      context: ../../config/agents/runtime
+      target: opencode
+      args:
+        OPENCODE_VERSION: "1.19.6"
+    image: ai-forge/opencode-agent:1.19.6
+    environment:
+      OPENCODE_SERVER_USERNAME: forge
+      FORGE_GITEA_INTERNAL_URL: ${FORGE_GITEA_INTERNAL_URL:-http://gitea:3000}
+    secrets:
+      - opencode_server_password
+      - anthropic_api_key
+      - gitea_worker_token
+    volumes:
+      - ../../config/agents/opencode/opencode.json:/etc/forge-agents/opencode/opencode.json:ro
+      - ../../agents/definitions:/etc/forge-agents/opencode/agents:ro
+      # Shared project clones: read-only source for per-run clones, never a working directory.
+      - type: volume
+        source: projects
+        target: /projects
+        read_only: true
+    tmpfs:
+      # Per-run workspaces (one directory per run ID) and OpenCode state are ephemeral.
+      - /workspaces:size=${FORGE_AGENT_WORKSPACE_SIZE:-1g},uid=10001,gid=10001,mode=0700
+      - /home/agent:size=256m,uid=10001,gid=10001,mode=0700
+      - /tmp:size=128m,mode=1777
+    healthcheck:
+      test: ["CMD", "node", "/usr/local/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Claude Code headless behind a small run API (POST /v1/runs, GET /healthz) on port 8090.
+  claude-api:
+    <<: *agent-hardening
+    build:
+      context: ../../config/agents/runtime
+      target: claude
+      args:
+        CLAUDE_CODE_VERSION: "2.1.337"
+    image: ai-forge/claude-agent:2.1.337
+    environment:
+      PORT: "8090"
+      FORGE_MAX_CONCURRENT_RUNS: ${FORGE_AGENT_MAX_CONCURRENT_RUNS:-2}
+      FORGE_GITEA_INTERNAL_URL: ${FORGE_GITEA_INTERNAL_URL:-http://gitea:3000}
+    secrets:
+      - claude_api_token
+      - anthropic_api_key
+      - gitea_worker_token
+    volumes:
+      - ../../agents/policies:/etc/forge-agents/policies:ro
+      - ../../agents/definitions:/etc/forge-agents/definitions:ro
+      # Managed settings outrank any .claude/settings.json found in a cloned repository.
+      - ../../agents/policies/claude-settings.json:/etc/claude-code/managed-settings.json:ro
+      - type: volume
+        source: projects
+        target: /projects
+        read_only: true
+    tmpfs:
+      - /workspaces:size=${FORGE_AGENT_WORKSPACE_SIZE:-1g},uid=10001,gid=10001,mode=0700
+      - /home/agent:size=256m,uid=10001,gid=10001,mode=0700
+      - /tmp:size=128m,mode=1777
+    healthcheck:
+      test: ["CMD", "node", "/usr/local/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+secrets:
+  opencode_server_password:
+    file: ../../.runtime/secrets/agents/opencode_server_password
+  claude_api_token:
+    file: ../../.runtime/secrets/agents/claude_api_token
+  anthropic_api_key:
+    file: ../../.runtime/secrets/agents/anthropic_api_key
+  gitea_worker_token:
+    file: ../../.runtime/secrets/agents/gitea_worker_token
