@@ -1,0 +1,17 @@
+# Traefik file-provider route for Gitea. Not active: Traefik reads only
+# config/identity/traefik/dynamic/. The integration wave copies this file there as
+# 20-gitea.yaml (and adds the authelia@file middleware if desired; git clients over HTTPS
+# use Gitea's own token auth, so forward-auth is usually left off the API/git paths).
+http:
+  routers:
+    gitea:
+      rule: 'Host(`git.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [security-headers]
+      service: gitea
+      tls: {}
+  services:
+    gitea:
+      loadBalancer:
+        servers:
+          - url: 'http://gitea:3000'

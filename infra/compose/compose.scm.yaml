@@ -1,0 +1,175 @@
+# SCM module (W01-B): PostgreSQL, Gitea, Gitea MCP server, Gitea Actions runner.
+# Services only. Networks/volumes come from compose.yaml (external, Terraform-managed).
+# No ports are published: Traefik (identity module) is the only edge entry point.
+# No Docker socket anywhere in this module. The runner executes jobs in host mode (no container
+# engine, no privileged mode); see config/gitea/README.md for the trade-offs.
+# Image tags verified with `docker buildx imagetools inspect`; see config/gitea/README.md.
+
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  # Shared PostgreSQL instance (durable volume ai-forge-postgres). Hosts the `gitea` database and
+  # role, created on first initialisation by config/gitea/postgres/init/10-gitea-database.sh.
+  postgres:
+    <<: *hardened
+    image: postgres:17.6-alpine
+    # The official entrypoint chowns the data dir and drops to the postgres user.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+      - gitea_db_password
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ../../config/gitea/postgres/init/10-gitea-database.sh:/docker-entrypoint-initdb.d/10-gitea-database.sh:ro
+    networks:
+      - app
+    shm_size: 128mb
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres -h 127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  gitea:
+    <<: *hardened
+    image: gitea/gitea:1.27.2-rootless
+    cap_drop: [ALL]
+    environment:
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: postgres:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: gitea
+      GITEA__database__SSL_MODE: disable
+      GITEA__database__PASSWD__FILE: /run/secrets/gitea_db_password
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__security__SECRET_KEY__FILE: /run/secrets/gitea_secret_key
+      GITEA__server__DOMAIN: git.forge.localhost
+      GITEA__server__ROOT_URL: https://git.forge.localhost:${FORGE_HTTPS_PORT:-8443}/
+      GITEA__server__LOCAL_ROOT_URL: http://gitea:3000/
+      GITEA__server__HTTP_PORT: "3000"
+      # SSH is not exposed (no published ports); clone over HTTPS through Traefik.
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__actions__ENABLED: "true"
+      GITEA__webhook__ALLOWED_HOST_LIST: "private"
+      GITEA__other__SHOW_FOOTER_VERSION: "false"
+    secrets:
+      - gitea_db_password
+      - gitea_secret_key
+    volumes:
+      - gitea:/var/lib/gitea
+    networks:
+      - edge
+      - app
+      - exec
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    labels:
+      # Route is declared but disabled: the integration wave enables it behind Authelia.
+      # A ready-made Traefik file-provider route is in config/gitea/traefik/.
+      traefik.enable: "false"
+      traefik.http.routers.gitea.rule: "Host(`git.forge.localhost`)"
+      traefik.http.services.gitea.loadbalancer.server.port: "3000"
+
+  # Official Gitea MCP server, streamable HTTP transport at http://gitea-mcp:8080/mcp.
+  # The token comes from .env and is empty until the Gitea bootstrap (Wave 02) creates one.
+  # Read-only by default (least privilege).
+  gitea-mcp:
+    <<: *hardened
+    image: docker.gitea.com/gitea-mcp-server:1.13.0
+    command: ["/app/gitea-mcp", "-t", "http", "--port", "8080"]
+    cap_drop: [ALL]
+    environment:
+      GITEA_HOST: http://gitea:3000
+      GITEA_ACCESS_TOKEN: ${GITEA_MCP_ACCESS_TOKEN:-}
+      GITEA_READONLY: ${GITEA_MCP_READONLY:-true}
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - app
+      - exec
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    depends_on:
+      gitea:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/gitea-mcp", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Gitea Actions runner (image gitea/runner, formerly act_runner). Plain image, no bundled Docker
+  # daemon: not privileged and no Docker socket. Jobs run in host mode inside this container.
+  # run.sh registers on first start from the token file and keeps retrying until the file is filled
+  # by config/gitea/scripts/register-runner.sh. Registration state lives in /data (host bind).
+  runner:
+    <<: *hardened
+    image: gitea/runner:5.1.0
+    cap_drop: [ALL]
+    user: "${FORGE_SCM_UID:-1000}:${FORGE_SCM_GID:-1000}"
+    environment:
+      HOME: /data
+      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_RUNNER_NAME: ${GITEA_RUNNER_NAME:-forge-runner-1}
+      GITEA_RUNNER_LABELS: ${GITEA_RUNNER_LABELS:-forge-host:host}
+      GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /run/secrets/gitea_runner_registration_token
+    secrets:
+      - gitea_runner_registration_token
+    volumes:
+      - ${FORGE_DATA_DIR:?set FORGE_DATA_DIR in .env}/scm/runner:/data
+    tmpfs:
+      - /tmp
+    networks:
+      - exec
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
+    depends_on:
+      gitea:
+        condition: service_healthy
+    healthcheck:
+      # Healthy once the runner is registered (state file written by run.sh).
+      test: ["CMD-SHELL", "test -s /data/.runner"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+secrets:
+  postgres_password:
+    file: ../../.runtime/secrets/gitea/postgres_password
+  gitea_db_password:
+    file: ../../.runtime/secrets/gitea/gitea_db_password
+  gitea_secret_key:
+    file: ../../.runtime/secrets/gitea/gitea_secret_key
+  gitea_runner_registration_token:
+    file: ../../.runtime/secrets/gitea/runner_registration_token
