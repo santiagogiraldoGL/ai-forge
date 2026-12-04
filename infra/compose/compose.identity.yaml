@@ -1,0 +1,137 @@
+# Identity module (W01-A): Traefik (edge proxy), Authelia (forward-auth IdP), LLDAP (directory).
+# Services and their secrets only; networks come from compose.yaml (edge, app).
+# Traefik is the ONLY service in the stack that publishes host ports, bound to loopback by default.
+# Traefik uses the file provider (no Docker socket). Routes live in config/identity/traefik/.
+# See config/identity/README.md for required environment variables and bootstrap steps.
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+services:
+  traefik:
+    <<: *hardening
+    image: traefik:v3.6.25
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:8000
+      - --entrypoints.web.http.redirections.entryPoint.to=websecure
+      - --entrypoints.web.http.redirections.entryPoint.scheme=https
+      - --entrypoints.websecure.address=:8443
+      - --entrypoints.websecure.http.tls=true
+      - --entrypoints.ping.address=:8082
+      - --ping=true
+      - --ping.entryPoint=ping
+      - --api.dashboard=false
+      - --api.insecure=false
+      - --log.level=INFO
+      - --accesslog=true
+      - --accesslog.format=json
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    ports:
+      - "${FORGE_BIND_ADDRESS:-127.0.0.1}:${FORGE_HTTP_PORT:-8080}:8000"
+      - "${FORGE_BIND_ADDRESS:-127.0.0.1}:${FORGE_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ../../config/identity/traefik/dynamic:/etc/traefik/dynamic:ro
+    networks:
+      - edge
+      - app
+    read_only: true
+    user: "65532:65532"
+    mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entryPoint=ping", "--entrypoints.ping.address=:8082"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      authelia:
+        condition: service_healthy
+
+  authelia:
+    <<: *hardening
+    image: authelia/authelia:4.39.28
+    environment:
+      X_AUTHELIA_CONFIG_FILTERS: template
+      FORGE_HTTPS_PORT: "${FORGE_HTTPS_PORT:-8443}"
+      FORGE_LDAP_BASE_DN: "${FORGE_LDAP_BASE_DN:-DC=forge,DC=localhost}"
+      AUTHELIA_SESSION_SECRET_FILE: /run/secrets/authelia_session_secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /run/secrets/authelia_storage_encryption_key
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /run/secrets/authelia_reset_password_jwt_secret
+      AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD_FILE: /run/secrets/authelia_ldap_bind_password
+    secrets:
+      - authelia_session_secret
+      - authelia_storage_encryption_key
+      - authelia_reset_password_jwt_secret
+      - authelia_ldap_bind_password
+    volumes:
+      - ../../config/identity/authelia/configuration.yml:/config/configuration.yml:ro
+      - ${FORGE_DATA_DIR:?set FORGE_DATA_DIR in .env}/identity/authelia:/data
+    networks:
+      - app
+    user: "${FORGE_IDENTITY_UID:-1000}:${FORGE_IDENTITY_GID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:9091/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      lldap:
+        condition: service_healthy
+
+  lldap:
+    <<: *hardening
+    image: lldap/lldap:v0.6.3-alpine-rootless
+    environment:
+      TZ: UTC
+      LLDAP_LDAP_BASE_DN: "${FORGE_LDAP_BASE_DN:-dc=forge,dc=localhost}"
+      LLDAP_JWT_SECRET_FILE: /run/secrets/lldap_jwt_secret
+      LLDAP_KEY_SEED_FILE: /run/secrets/lldap_key_seed
+      LLDAP_LDAP_USER_PASS_FILE: /run/secrets/lldap_admin_password
+      LLDAP_HTTP_URL: "https://lldap.forge.localhost:${FORGE_HTTPS_PORT:-8443}"
+    secrets:
+      - lldap_jwt_secret
+      - lldap_key_seed
+      - lldap_admin_password
+    volumes:
+      - ${FORGE_DATA_DIR:?set FORGE_DATA_DIR in .env}/identity/lldap:/data
+    networks:
+      - app
+    user: "${FORGE_IDENTITY_UID:-1000}:${FORGE_IDENTITY_GID:-1000}"
+    mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "/app/lldap", "healthcheck", "--config-file", "/data/lldap_config.toml"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+secrets:
+  lldap_jwt_secret:
+    file: ../../.runtime/secrets/identity/lldap_jwt_secret
+  lldap_key_seed:
+    file: ../../.runtime/secrets/identity/lldap_key_seed
+  lldap_admin_password:
+    file: ../../.runtime/secrets/identity/lldap_admin_password
+  authelia_session_secret:
+    file: ../../.runtime/secrets/identity/authelia_session_secret
+  authelia_storage_encryption_key:
+    file: ../../.runtime/secrets/identity/authelia_storage_encryption_key
+  authelia_reset_password_jwt_secret:
+    file: ../../.runtime/secrets/identity/authelia_reset_password_jwt_secret
+  authelia_ldap_bind_password:
+    file: ../../.runtime/secrets/identity/authelia_ldap_bind_password

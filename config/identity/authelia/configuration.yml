@@ -1,0 +1,57 @@
+# Authelia 4.39 configuration for ai-forge. Secrets come from *_FILE environment variables
+# (see compose.identity.yaml), never from this file. The 'template' config filter is enabled,
+# so {{ env "NAME" }} placeholders are resolved at startup.
+theme: 'auto'
+
+server:
+  address: 'tcp://:9091/'
+  endpoints:
+    authz:
+      forward-auth:
+        implementation: 'ForwardAuth'
+
+log:
+  level: 'info'
+  format: 'text'
+
+authentication_backend:
+  password_reset:
+    disable: true
+  ldap:
+    implementation: 'lldap'
+    address: 'ldap://lldap:3890'
+    base_dn: '{{ env "FORGE_LDAP_BASE_DN" }}'
+    user: 'UID=authelia,OU=people,{{ env "FORGE_LDAP_BASE_DN" }}'
+    # password: provided by AUTHELIA_AUTHENTICATION_BACKEND_LDAP_PASSWORD_FILE
+
+access_control:
+  default_policy: 'deny'
+  rules:
+    - domain: 'auth.forge.localhost'
+      policy: 'bypass'
+    - domain: '*.forge.localhost'
+      policy: 'one_factor'
+
+session:
+  # secret: provided by AUTHELIA_SESSION_SECRET_FILE
+  cookies:
+    - name: 'forge_session'
+      domain: 'forge.localhost'
+      authelia_url: 'https://auth.forge.localhost:{{ env "FORGE_HTTPS_PORT" }}'
+      default_redirection_url: 'https://auth.forge.localhost:{{ env "FORGE_HTTPS_PORT" }}'
+      expiration: '1h'
+      inactivity: '15m'
+
+regulation:
+  max_retries: 5
+  find_time: '2m'
+  ban_time: '10m'
+
+storage:
+  # encryption_key: provided by AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
+  local:
+    path: '/data/db.sqlite3'
+
+notifier:
+  filesystem:
+    filename: '/data/notification.txt'

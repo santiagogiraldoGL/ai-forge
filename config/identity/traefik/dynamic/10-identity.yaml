@@ -1,0 +1,47 @@
+# Traefik dynamic configuration (file provider) for the identity module.
+# Other modules' routes are added by the integration wave as additional files in this directory,
+# using the 'authelia@file' middleware to protect UIs.
+http:
+  middlewares:
+    authelia:
+      forwardAuth:
+        address: 'http://authelia:9091/api/authz/forward-auth'
+        trustForwardHeader: true
+        maxResponseBodySize: 8192
+        authResponseHeaders:
+          - Remote-User
+          - Remote-Groups
+          - Remote-Email
+          - Remote-Name
+    security-headers:
+      headers:
+        frameDeny: true
+        contentTypeNosniff: true
+        referrerPolicy: 'same-origin'
+        stsSeconds: 31536000
+
+  routers:
+    authelia:
+      rule: 'Host(`auth.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [security-headers]
+      service: authelia
+      tls: {}
+    lldap:
+      rule: 'Host(`lldap.forge.localhost`)'
+      entryPoints: [websecure]
+      # LLDAP keeps its own admin login: Authelia depends on LLDAP (bind user), so putting the
+      # admin UI behind Authelia would lock operators out during bootstrap and recovery.
+      middlewares: [security-headers]
+      service: lldap
+      tls: {}
+
+  services:
+    authelia:
+      loadBalancer:
+        servers:
+          - url: 'http://authelia:9091'
+    lldap:
+      loadBalancer:
+        servers:
+          - url: 'http://lldap:17170'
