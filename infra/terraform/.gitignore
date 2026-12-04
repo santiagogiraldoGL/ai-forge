@@ -1,0 +1,10 @@
+# Local state, provider cache and plans. Never commit these.
+# (.terraform.lock.hcl IS committed to pin provider checksums.)
+.terraform/
+terraform.tfstate
+terraform.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
