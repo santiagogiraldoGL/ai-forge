@@ -1,0 +1,39 @@
+# Shared Compose base for ai-forge (owner: W00-C, later the integration owner).
+# Declares the project name and the Terraform-provisioned external networks/volumes only.
+# Workloads live in compose.<domain>.yaml overlays owned by Wave 01 jobs.
+# See README.md for module ordering and validation.
+name: ai-forge
+
+networks:
+  edge:
+    name: ai-forge-edge
+    external: true
+  app:
+    name: ai-forge-app
+    external: true
+  exec:
+    name: ai-forge-exec
+    external: true
+
+volumes:
+  projects:
+    name: ai-forge-projects
+    external: true
+  vault:
+    name: ai-forge-vault
+    external: true
+  gitea:
+    name: ai-forge-gitea
+    external: true
+  postgres:
+    name: ai-forge-postgres
+    external: true
+  grafana:
+    name: ai-forge-grafana
+    external: true
+  loki:
+    name: ai-forge-loki
+    external: true
+  dockhand:
+    name: ai-forge-dockhand
+    external: true
