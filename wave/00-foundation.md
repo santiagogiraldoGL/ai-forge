@@ -1,6 +1,6 @@
 # Wave 00 — Foundation
 
-**Status:** ready to delegate  
+**Status:** validated (see evidence/W00-GATE.md)  
 **Goal:** establish deterministic Docker infrastructure provisioning, Compose aggregation and Just operations from a frozen contract.
 
 ## Preconditions
@@ -14,9 +14,9 @@
 | Task | Exclusive ownership | Deliverables | Status |
 |---|---|---|---|
 | **W00-A** | Lead-owned planning files | Repo, roadmap, wave specifications, frozen contracts | validated |
-| [W00-B](tasks/W00-B.md) | `infra/terraform/**` | Docker provider, networks, named volumes, outputs | planned |
-| [W00-C](tasks/W00-C.md) | `infra/compose/compose.yaml`, `infra/compose/README.md`, `.env.example` | Compose base/module contract and validation | planned |
-| [W00-D](tasks/W00-D.md) | `Justfile`, `scripts/**` | `just` commands, idempotent initialization and health-check stubs | planned |
+| [W00-B](tasks/W00-B.md) | `infra/terraform/**` | Docker provider, networks, named volumes, outputs | validated |
+| [W00-C](tasks/W00-C.md) | `infra/compose/compose.yaml`, `infra/compose/README.md`, `.env.example` | Compose base/module contract and validation | validated |
+| [W00-D](tasks/W00-D.md) | `Justfile`, `scripts/**` | `just` commands, idempotent initialization and health-check stubs | validated |
 
 B, C and D may begin simultaneously because `docs/contracts/platform.md` already defines shared names. Work in distinct worktrees; no overlapping file edits.
 

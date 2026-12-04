@@ -55,7 +55,7 @@ See `docs/contracts/platform.md` for paths, networks, volumes and environment va
 
 | Wave | Goal | Parallel delivery | Status | Gate |
 |---|---|---|---|---|
-| [00](wave/00-foundation.md) | Repo/contracts, Terraform, Compose, Just | W00-B, W00-C, W00-D | **ready to delegate** | Terraform/Compose/Just checks |
+| [00](wave/00-foundation.md) | Repo/contracts, Terraform, Compose, Just | W00-B, W00-C, W00-D | **validated** (gate: [W00-GATE](wave/evidence/W00-GATE.md)) | Terraform/Compose/Just checks |
 | [01](wave/01-services.md) | Identity, SCM, agents, knowledge, telemetry, management | W01-A to W01-F | planned | All service health checks |
 | [02](wave/02-integrations.md) | Auth, Gitea, agent, knowledge and observability wiring | W02-A to W02-E | planned | Cross-service smoke tests |
 | [03](wave/03-orchestration.md) | Forge issue-to-PR autonomous loop | W03-A to W03-F | planned | Agent issue-to-reviewed-PR test |
@@ -64,7 +64,7 @@ See `docs/contracts/platform.md` for paths, networks, volumes and environment va
 ### Foundation status
 
 - **W00-A: validated.** Planning scaffold, local Git repository, contracts, wave specs and delegation briefs exist.
-- **W00-B/C/D: planned.** Ready for coding-agent delegation in independent worktrees.
+- **W00-B/C/D: validated** via PRs #2-#4 and the Wave 00 gate. Open follow-up: `.env.example` was not updated by W00-C (permission denied to the agent); the pre-existing scaffold template is in use.
 - **Runtime and downstream gates: not run.** Docker, Terraform, Just, coding subagents and the developer's macOS filesystem are not accessible from the scaffold-authoring environment.
 
 ## Cross-wave gates
