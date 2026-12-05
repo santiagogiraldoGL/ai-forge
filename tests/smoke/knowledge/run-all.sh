@@ -5,7 +5,7 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 overall=0
-for test_script in test-health.sh test-mcp-auth.sh test-pageindex.sh test-isolation.sh; do
+for test_script in test-health.sh test-mcp-auth.sh test-gui-gate.sh test-pageindex.sh test-isolation.sh; do
   echo "== ${test_script}"
   bash "${here}/${test_script}" || overall=1
 done

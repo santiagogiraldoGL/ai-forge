@@ -17,7 +17,7 @@ repo_root="$(cd "${here}/../../.." && pwd)"
 . "${repo_root}/scripts/seed/grafana.sh"
 . "${repo_root}/scripts/seed/knowledge.sh"
 
-expected_checks=35
+expected_checks=36
 ran=0
 failures=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -62,8 +62,12 @@ grafana_fixed_login_works() { # no reset: a failing login must fail the test
   GRAFANA_CID="$(seed_container grafana)"; [ -n "$GRAFANA_CID" ]
   GRAFANA_ADMIN_PASSWORD="$GRAFANA_FIXED_ADMIN_PASSWORD" GRAFANA_ADMIN_USER=admin grafana_get /api/user | jq -e '.login == "admin" and .isGrafanaAdmin == true'
 }
-obsidian_fixed_login_applied() {
-  obsidian_gui_password_applied "$(seed_container obsidian)"
+obsidian_without_own_login() { # no login env on the container, and its web port gives no Basic auth challenge
+  local cid status
+  cid="$(seed_container obsidian)"; [ -n "$cid" ]
+  ! obsidian_has_gui_login "$cid"
+  status="$(docker exec "$cid" curl -s -o /dev/null -w '%{http_code}' -m 15 http://127.0.0.1:3000/)"
+  [ "$status" = "200" ]
 }
 summary_lists_fixed_logins() {
   local file="${FORGE_RUNTIME_DIR}/seed-summary.txt"
@@ -72,7 +76,7 @@ summary_lists_fixed_logins() {
   grep -q "^Developer .* developer / ${DEVELOPER_LOGIN_PASSWORD}\$" "$file"
   grep -q "^Gitea bot user .* forge-worker / ${FORGE_WORKER_LOGIN_PASSWORD}\$" "$file"
   grep -q "^Grafana admin .* admin / ${GRAFANA_FIXED_ADMIN_PASSWORD}\$" "$file"
-  grep -q "^Obsidian GUI .* ${OBSIDIAN_FIXED_GUI_USER} / ${OBSIDIAN_FIXED_GUI_PASSWORD}\$" "$file"
+  ! grep -q "^Obsidian GUI" "$file"
 }
 in_group() { # user group
   LLDAP_TOKEN="$(lldap_login admin < "${IDENTITY_SECRETS_DIR}/lldap_admin_password")"
@@ -174,7 +178,8 @@ check "dockhand has the ai-forge environment on the socket proxy" dockhand_envir
 check "gitea admin basic auth works (admin / adminadmin)" gitea_basic_login_works admin "$LLDAP_ADMIN_FIXED_PASSWORD"
 check "gitea forge-worker basic auth works (forge-worker / forge-worker)" gitea_basic_login_works forge-worker "$FORGE_WORKER_LOGIN_PASSWORD"
 check "grafana admin / admin authenticates against the API" grafana_fixed_login_works
-check "obsidian GUI container applied the fixed password (forge / forge)" obsidian_fixed_login_applied
+check "obsidian container has no login of its own (web port answers 200, no Basic challenge)" obsidian_without_own_login
+check "vault.forge.localhost requires Authelia (302)" traefik_status vault.forge.localhost / 302 auth.forge.localhost
 check "grafana admin login, Loki datasource and dashboards healthy" grafana_ready
 check "agents containers mounted a non-empty worker token" agents_have_worker_token
 check "seed-summary.txt is mode 600 and complete" summary_file_private
