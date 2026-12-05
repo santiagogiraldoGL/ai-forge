@@ -131,6 +131,13 @@ gitea_ensure_legacy_admin_removed() {
   [ "$GITEA_STATUS" = "200" ] || die "could not list repositories of ${GITEA_LEGACY_ADMIN_USER} (HTTP ${GITEA_STATUS})"
   repo_count="$(printf '%s' "$GITEA_BODY" | jq 'length')"
   [ "$repo_count" = "0" ] || die "gitea user ${GITEA_LEGACY_ADMIN_USER} owns personal repositories; move or delete them, then re-run"
+  # Gitea refuses to delete a user that still belongs to an organization, so remove the org
+  # membership first (the new admin is already an owner of the org, so it is never ownerless).
+  gitea_token "$admin_token" DELETE "/orgs/${GITEA_ORG}/members/${GITEA_LEGACY_ADMIN_USER}"
+  case "$GITEA_STATUS" in
+    204|404) ;;
+    *) die "could not remove ${GITEA_LEGACY_ADMIN_USER} from org ${GITEA_ORG} (HTTP ${GITEA_STATUS})" ;;
+  esac
   docker exec "$GITEA_CID" gitea admin user delete --username "$GITEA_LEGACY_ADMIN_USER" >/dev/null 2>&1 \
     || die "could not delete gitea user ${GITEA_LEGACY_ADMIN_USER}"
   seed_made "gitea user ${GITEA_LEGACY_ADMIN_USER} removed"
