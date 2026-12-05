@@ -67,7 +67,7 @@ The wrapper rejects absolute paths, `..`, symlinks leaving `/projects`, non-PDF 
 | `PAGEINDEX_INDEX_MODEL` | no | SDK default | LiteLLM model name, e.g. `anthropic/<model>` |
 | `PAGEINDEX_MEMORY_LIMIT` / `PAGEINDEX_CPUS` | no | `1g` / `1.0` | Limits |
 
-Secrets (files under `.runtime/secrets/knowledge/`, never in `.env`): `obsidian_api_key` (generated, random), `obsidian_gui_password` (fixed `forge`; the GUI login is `forge` / `forge`, `CUSTOM_USER=forge`), `pageindex_llm_api_key` (empty until you provide it).
+Secrets (files under `.runtime/secrets/knowledge/`, never in `.env`): `obsidian_api_key` (generated, random), `pageindex_llm_api_key` (empty until you provide it).
 
 ## Bootstrap
 
@@ -75,7 +75,7 @@ Secrets (files under `.runtime/secrets/knowledge/`, never in `.env`): `obsidian_
 FORGE_DATA_DIR=/abs/path config/knowledge/scripts/generate-secrets.sh   # idempotent; optional PAGEINDEX_LLM_API_KEY
 ```
 
-Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random. `generate-secrets.sh` always rewrites `obsidian_gui_password`, and `scripts/seed.sh services` recreates the obsidian container when it still runs with an older password (the image reads the secret only at start); the REST API key is never touched.
+Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random. The Obsidian web UI has no login of its own: the image enables Selkies Basic Auth only when `CUSTOM_USER` / `PASSWORD` (`FILE__PASSWORD`) is set, so the compose service sets none of them (and `SELKIES_ENABLE_BASIC_AUTH=false` explicitly). Authelia (forge-admins) on `vault.forge.localhost` is the only gate, which is acceptable only because port 3000 is never published (internal Docker networks only); the REST/MCP port 27124 stays unrouted behind its bearer API key. `scripts/seed.sh services` recreates an existing obsidian container once if it still carries the old login env, and is a no-op afterwards. An old `obsidian_gui_password` file is no longer used or created; it can be deleted.
 
 Other secrets are generated with `openssl rand -hex 24` (not `tr </dev/urandom | head`, which breaks under `pipefail` on macOS). The directory is mode 0700; files are 0644 so the unprivileged PageIndex user and the init of the Obsidian container can read bind-mounted secrets on Linux hosts.
 

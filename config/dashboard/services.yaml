@@ -31,7 +31,7 @@
     - Obsidian vault:
         icon: obsidian.png
         href: https://vault.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
-        description: Vault GUI (forge-admins). Login forge / forge
+        description: Vault GUI. Protected by Authelia, forge-admins only (no separate login)
 
 - Observability:
     - Grafana:
@@ -64,6 +64,3 @@
     - Grafana admin:
         icon: mdi-account-key-outline
         description: admin / admin
-    - Obsidian GUI:
-        icon: mdi-account-outline
-        description: forge / forge
