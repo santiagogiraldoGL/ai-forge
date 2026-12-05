@@ -30,7 +30,7 @@ Secret files live in `.runtime/secrets/identity/` (Git-ignored) and are mounted 
 config/identity/scripts/generate-secrets.sh
 ```
 
-Files: `lldap_jwt_secret`, `lldap_key_seed`, `lldap_admin_password`, `authelia_ldap_bind_password`, `authelia_session_secret`, `authelia_storage_encryption_key`, `authelia_reset_password_jwt_secret`. Existing files are never overwritten. Changing `lldap_key_seed` or the Authelia storage key after first start breaks existing data.
+Files: `lldap_jwt_secret`, `lldap_key_seed`, `lldap_admin_password`, `authelia_ldap_bind_password`, `authelia_session_secret`, `authelia_storage_encryption_key`, `authelia_reset_password_jwt_secret`. Existing files are never overwritten, except that `lldap_admin_password` is the fixed `adminadmin` on a fresh install (see below). Changing `lldap_key_seed` or the Authelia storage key after first start breaks existing data.
 
 ## First-run bootstrap (automated)
 
@@ -48,10 +48,13 @@ just up                                                     # phase 2: full stac
 
 - user `authelia` (password from `authelia_ldap_bind_password`, group `lldap_strict_readonly`): the bind user;
 - groups `forge-admins` and `forge-users`;
-- users `forge-admin` (forge-admins) and `developer` (forge-users) with generated passwords;
-- `admin` is LLDAP's own administrator (password in `lldap_admin_password`).
+- users `forge-admin` (forge-admins, password `forge-admin`) and `developer` (forge-users, password `developer`);
+- `admin` is LLDAP's own administrator, password `adminadmin` (stored in `lldap_admin_password`). LLDAP rejects passwords shorter than 8 characters (`lldap_set_password` and a startup with `LLDAP_LDAP_USER_PASS` both fail), which is why it is not `admin`. LLDAP applies `LLDAP_LDAP_USER_PASS` only when it creates the admin user and does not re-apply it at restart (tested with v0.6.3), so on an existing install the seed logs in with the old secret value, sets `adminadmin` with `lldap_set_password` and then rewrites the secret file so file and account agree;
+- the `authelia` bind password stays random.
 
-Generated passwords and tokens are written once to `.runtime/seed-summary.txt` (mode 600, git-ignored; `FORGE_RUNTIME_DIR` overrides the directory). Route files for the other modules live in `traefik/dynamic/` (`20-gitea`, `30-observability`, `40-management`, `50-agents`, `60-knowledge`); `logs`, `dockhand` and `vault` are restricted to `forge-admins` by the Authelia access rules.
+Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random.
+
+Logins and tokens are written to `.runtime/seed-summary.txt` (mode 600, git-ignored; `FORGE_RUNTIME_DIR` overrides the directory). Route files for the other modules live in `traefik/dynamic/` (`20-gitea`, `30-observability`, `40-management`, `50-agents`, `60-knowledge`); `logs`, `dockhand` and `vault` are restricted to `forge-admins` by the Authelia access rules.
 
 Authelia starts only after the bind works, but a missing bind user is not the only way it can fail. Authelia writes `/app/.healthcheck.env` at startup, which fails on a read-only root filesystem and aborts with the unspecific "Errors occurred performing startup checks". `server.disable_healthcheck: true` in `authelia/configuration.yml` avoids that; the compose healthcheck (`wget /api/health`) is what Docker uses.
 

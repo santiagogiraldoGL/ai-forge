@@ -67,7 +67,7 @@ The wrapper rejects absolute paths, `..`, symlinks leaving `/projects`, non-PDF 
 | `PAGEINDEX_INDEX_MODEL` | no | SDK default | LiteLLM model name, e.g. `anthropic/<model>` |
 | `PAGEINDEX_MEMORY_LIMIT` / `PAGEINDEX_CPUS` | no | `1g` / `1.0` | Limits |
 
-Secrets (files under `.runtime/secrets/knowledge/`, never in `.env`): `obsidian_api_key`, `obsidian_gui_password` (generated), `pageindex_llm_api_key` (empty until you provide it).
+Secrets (files under `.runtime/secrets/knowledge/`, never in `.env`): `obsidian_api_key` (generated, random), `obsidian_gui_password` (fixed `forge`; the GUI login is `forge` / `forge`, `CUSTOM_USER=forge`), `pageindex_llm_api_key` (empty until you provide it).
 
 ## Bootstrap
 
@@ -75,7 +75,9 @@ Secrets (files under `.runtime/secrets/knowledge/`, never in `.env`): `obsidian_
 FORGE_DATA_DIR=/abs/path config/knowledge/scripts/generate-secrets.sh   # idempotent; optional PAGEINDEX_LLM_API_KEY
 ```
 
-Secrets are generated with `openssl rand -hex 24` (not `tr </dev/urandom | head`, which breaks under `pipefail` on macOS). The directory is mode 0700; files are 0644 so the unprivileged PageIndex user and the init of the Obsidian container can read bind-mounted secrets on Linux hosts.
+Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random. `generate-secrets.sh` always rewrites `obsidian_gui_password`, and `scripts/seed.sh services` recreates the obsidian container when it still runs with an older password (the image reads the secret only at start); the REST API key is never touched.
+
+Other secrets are generated with `openssl rand -hex 24` (not `tr </dev/urandom | head`, which breaks under `pipefail` on macOS). The directory is mode 0700; files are 0644 so the unprivileged PageIndex user and the init of the Obsidian container can read bind-mounted secrets on Linux hosts.
 
 ## Validation
 
