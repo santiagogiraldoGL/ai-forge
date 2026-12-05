@@ -48,7 +48,7 @@ just up                                                     # phase 2: full stac
 
 - user `authelia` (password from `authelia_ldap_bind_password`, group `lldap_strict_readonly`): the bind user;
 - groups `forge-admins` and `forge-users`;
-- users `forge-admin` (forge-admins, password `forge-admin`) and `developer` (forge-users, password `developer`); LLDAP's built-in `admin` is also added to `forge-admins`, so it can open every route (including `logs`, `dockhand` and `vault`);
+- user `developer` (forge-users, password `developer`); LLDAP's built-in `admin` (password `adminadmin`) is added to `forge-admins`, so it can open every route (including `logs`, `dockhand` and `vault`);
 - `admin` is LLDAP's own administrator, password `adminadmin` (stored in `lldap_admin_password`). LLDAP rejects passwords shorter than 8 characters (`lldap_set_password` and a startup with `LLDAP_LDAP_USER_PASS` both fail), which is why it is not `admin`. LLDAP applies `LLDAP_LDAP_USER_PASS` only when it creates the admin user and does not re-apply it at restart (tested with v0.6.3), so on an existing install the seed logs in with the old secret value, sets `adminadmin` with `lldap_set_password` and then rewrites the secret file so file and account agree;
 - the `authelia` bind password stays random.
 

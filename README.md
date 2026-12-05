@@ -32,8 +32,7 @@ It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/to
 
 | Login | Username | Password |
 |---|---|---|
-| LLDAP admin (also an Authelia user) | `admin` | `adminadmin` (LLDAP requires at least 8 characters, so `admin` is impossible) |
-| Forge admin / Gitea site admin | `forge-admin` | `forge-admin` |
+| Admin (LLDAP admin, group `forge-admins`, Authelia user and Gitea site admin) | `admin` | `adminadmin` (LLDAP requires at least 8 characters, so `admin` is impossible) |
 | Developer | `developer` | `developer` |
 | Gitea bot | `forge-worker` | `forge-worker` |
 | Grafana admin | `admin` | `admin` (override with `--grafana-password-file`) |

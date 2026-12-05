@@ -6,7 +6,7 @@
     - Authelia portal:
         icon: authelia.png
         href: https://auth.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
-        description: Single sign-on for the protected UIs. Login forge-admin / forge-admin
+        description: Single sign-on for the protected UIs. Login admin / adminadmin
         siteMonitor: http://authelia:9091/api/health
     - LLDAP admin:
         icon: lldap.png
@@ -18,7 +18,7 @@
     - Gitea:
         icon: gitea.png
         href: https://git.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
-        description: Git hosting, issues and pull requests. Login forge-admin / forge-admin
+        description: Git hosting, issues and pull requests. Login admin / adminadmin
         siteMonitor: http://gitea:3000/api/healthz
 
 - Agents:
@@ -52,12 +52,9 @@
         description: Docker inspection and operations (forge-admins, no separate login)
 
 - Demo logins:
-    - LLDAP admin:
+    - Admin (Authelia, LLDAP, Gitea):
         icon: mdi-account-key-outline
         description: admin / adminadmin
-    - Forge admin (Authelia, Gitea):
-        icon: mdi-account-key-outline
-        description: forge-admin / forge-admin
     - Developer (Authelia):
         icon: mdi-account-outline
         description: developer / developer
