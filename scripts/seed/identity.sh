@@ -7,7 +7,8 @@
 #
 # Seeded: user `authelia` (bind user, group lldap_strict_readonly), groups forge-admins and
 # forge-users, users forge-admin (forge-admins) and developer (forge-users). `admin` is LLDAP's
-# own administrator. Logins are fixed (admin/adminadmin, forge-admin/forge-admin, developer/developer);
+# own administrator and is also a member of forge-admins so Authelia lets it into every route.
+# Logins are fixed (admin/adminadmin, forge-admin/forge-admin, developer/developer);
 # only the `authelia` bind password stays random.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -150,6 +151,7 @@ seed_identity() {
   lldap_ensure_membership authelia lldap_strict_readonly
   lldap_ensure_user forge-admin forge-admin@forge.localhost "Forge Admin" "$(seed_secret_path forge_admin_password)"
   lldap_ensure_membership forge-admin forge-admins
+  lldap_ensure_membership admin forge-admins
   lldap_ensure_user developer developer@forge.localhost "Developer" "$(seed_secret_path developer_password)"
   lldap_ensure_membership developer forge-users
   LLDAP_TOKEN=""

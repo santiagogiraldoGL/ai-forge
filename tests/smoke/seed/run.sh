@@ -141,6 +141,7 @@ check "LDAP forge-admin logs in with forge-admin / forge-admin" ldap_fixed_login
 check "LDAP developer logs in with developer / developer" ldap_fixed_login_works developer "$DEVELOPER_LOGIN_PASSWORD"
 check "authelia is in lldap_strict_readonly" in_group authelia lldap_strict_readonly
 check "forge-admin is in forge-admins" in_group forge-admin forge-admins
+check "admin is in forge-admins (full Authelia access)" in_group admin forge-admins
 check "developer is in forge-users" in_group developer forge-users
 check "auth.forge.localhost serves the Authelia portal (200)" traefik_status auth.forge.localhost /api/health 200
 check "git.forge.localhost routed to Gitea (200)" traefik_status git.forge.localhost /api/healthz 200
