@@ -7,7 +7,8 @@
 #
 # Seeded: user `authelia` (bind user, group lldap_strict_readonly), groups forge-admins and
 # forge-users, users forge-admin (forge-admins) and developer (forge-users). `admin` is LLDAP's
-# own administrator (password in .runtime/secrets/identity/lldap_admin_password).
+# own administrator. Logins are fixed (admin/adminadmin, forge-admin/forge-admin, developer/developer);
+# only the `authelia` bind password stays random.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -105,6 +106,29 @@ lldap_ensure_user() { # user email display_name password_file
   fi
 }
 
+# Makes the LLDAP `admin` password equal LLDAP_ADMIN_FIXED_PASSWORD and the secret file agree with
+# the account. LLDAP applies LLDAP_LDAP_USER_PASS only when it creates the admin user (it is not
+# re-applied at restart), so an install created with a random value is converged here: log in with
+# the value in the secret file, set the new password, then rewrite the file. Sets LLDAP_TOKEN.
+lldap_converge_admin_password() {
+  local file="${IDENTITY_SECRETS_DIR}/lldap_admin_password"
+  if LLDAP_TOKEN="$(lldap_login admin < "$file")"; then
+    if [ "$(cat "$file")" = "$LLDAP_ADMIN_FIXED_PASSWORD" ]; then return 0; fi
+    printf '%s' "$LLDAP_ADMIN_FIXED_PASSWORD" | lldap_set_password admin
+    printf '%s' "$LLDAP_ADMIN_FIXED_PASSWORD" | lldap_login admin >/dev/null \
+      || die "login as admin still fails after setting its password"
+    ( umask 077; printf '%s' "$LLDAP_ADMIN_FIXED_PASSWORD" > "$file" )
+    seed_made "LLDAP admin password converged (secret file updated)"
+  elif LLDAP_TOKEN="$(printf '%s' "$LLDAP_ADMIN_FIXED_PASSWORD" | lldap_login admin)"; then
+    # The account already has the fixed password but the secret file is stale.
+    ( umask 077; printf '%s' "$LLDAP_ADMIN_FIXED_PASSWORD" > "$file" )
+    seed_made "LLDAP admin secret file updated to match the account"
+  else
+    die "cannot log in to LLDAP as admin with lldap_admin_password or the fixed password (was the LLDAP volume created with another password?)"
+  fi
+  LLDAP_TOKEN="$(lldap_login admin < "$file")" || die "cannot log in to LLDAP as admin"
+}
+
 seed_identity() {
   require_seed_tools
   seed_step "Identity (LLDAP, base DN ${LDAP_BASE_DN})"
@@ -114,12 +138,11 @@ seed_identity() {
   LLDAP_CID="$(seed_container lldap)"
   [ -n "$LLDAP_CID" ] || die "lldap is not running; start it first (docker compose ... up -d lldap)"
 
-  LLDAP_TOKEN="$(lldap_login admin < "${IDENTITY_SECRETS_DIR}/lldap_admin_password")" \
-    || die "cannot log in to LLDAP as admin with lldap_admin_password (was the LLDAP volume created with another password?)"
+  lldap_converge_admin_password
   seed_ok "logged in to LLDAP as admin"
 
-  seed_ensure_password forge_admin_password
-  seed_ensure_password developer_password
+  seed_set_fixed_password forge_admin_password "$FORGE_ADMIN_LOGIN_PASSWORD"
+  seed_set_fixed_password developer_password "$DEVELOPER_LOGIN_PASSWORD"
 
   lldap_ensure_group forge-admins
   lldap_ensure_group forge-users

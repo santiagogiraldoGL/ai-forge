@@ -31,7 +31,7 @@ seed_write_summary() {
   local identity="${FORGE_RUNTIME_DIR}/secrets/identity" agents="${FORGE_RUNTIME_DIR}/secrets/agents"
   local grafana_user grafana_password
   grafana_user="$(env_value GRAFANA_ADMIN_USER)"; grafana_user="${grafana_user:-admin}"
-  grafana_password="$(env_value GRAFANA_ADMIN_PASSWORD)"
+  grafana_password="$(env_value GRAFANA_ADMIN_PASSWORD)"; grafana_password="${grafana_password:-$GRAFANA_FIXED_ADMIN_PASSWORD}"
   mkdir -p "$FORGE_RUNTIME_DIR"
   ( umask 077
     {
@@ -41,36 +41,33 @@ seed_write_summary() {
       echo "## URLs"
       seed_urls
       echo
-      echo "## Sign-in (Authelia single sign-on uses the LDAP users below)"
+      echo "## Logins (username / password)"
+      echo "# Weak on purpose: throwaway local exercise stack, every service is published on 127.0.0.1 only."
+      echo "# Authelia single sign-on uses the LDAP users. The LLDAP admin password is 8 characters because LLDAP requires at least 8."
       echo "LLDAP admin (also an Authelia user)   admin / $(summary_value "${identity}/lldap_admin_password")"
       echo "Forge admin (group forge-admins)      forge-admin / $(summary_value "$(seed_secret_path forge_admin_password)")"
       echo "Developer (group forge-users)         developer / $(summary_value "$(seed_secret_path developer_password)")"
+      echo "Gitea site admin (own login)          forge-admin / $(summary_value "$(seed_secret_path forge_admin_password)")"
+      echo "Gitea bot user (own login)            forge-worker / $(summary_value "$(seed_secret_path forge_worker_password)")"
+      echo "Grafana admin (own login)             ${grafana_user} / ${grafana_password}"
+      echo "Obsidian GUI (own login)              forge / $(summary_value "${FORGE_RUNTIME_DIR}/secrets/knowledge/obsidian_gui_password")"
+      echo "Dockhand                              no separate login: Authelia (forge-admins); Docker environment 'ai-forge' is pre-registered"
       echo
-      echo "## Gitea (own login; the forge-admin password is the same as in LDAP)"
-      echo "Site admin     forge-admin / $(summary_value "$(seed_secret_path forge_admin_password)")"
-      echo "Bot user       forge-worker / $(summary_value "$(seed_secret_path forge_worker_password)")"
-      echo "Admin token    $(summary_value "$(seed_secret_path gitea_admin_token)")"
-      echo "Worker token   $(summary_value "${agents}/gitea_worker_token")   (also the agents' gitea_worker_token secret)"
-      echo "MCP token      $(summary_value "$(seed_secret_path gitea_mcp_token)")   (read-only, in .env as GITEA_MCP_ACCESS_TOKEN)"
-      echo "Sample repo    https://git.forge.localhost:${FORGE_HTTPS_PORT}/forge/hello-forge"
-      echo
-      echo "## Grafana (own login)"
-      echo "Admin          ${grafana_user} / ${grafana_password:-(not set in .env)}"
-      echo
-      echo "## Agents"
+      echo "## Random secrets (API tokens; not weakened)"
+      echo "Gitea admin token    $(summary_value "$(seed_secret_path gitea_admin_token)")"
+      echo "Gitea worker token   $(summary_value "${agents}/gitea_worker_token")   (also the agents' gitea_worker_token secret)"
+      echo "Gitea MCP token      $(summary_value "$(seed_secret_path gitea_mcp_token)")   (read-only, in .env as GITEA_MCP_ACCESS_TOKEN)"
       echo "claude-api bearer token (Authorization: Bearer ...)   $(summary_value "${agents}/claude_api_token")"
       echo "opencode-api basic auth (internal, exec network)      forge / $(summary_value "${agents}/opencode_server_password")"
+      echo
+      echo "Sample repo    https://git.forge.localhost:${FORGE_HTTPS_PORT}/forge/hello-forge"
+      echo
+      echo "## Agents"
       if [ -s "${agents}/anthropic_api_key" ]; then
         echo "Anthropic API key                                     set"
       else
         echo "Anthropic API key                                     NOT SET: you must supply it (ANTHROPIC_API_KEY, see config/agents/README.md)"
       fi
-      echo
-      echo "## Obsidian (knowledge)"
-      echo "GUI password   $(summary_value "${FORGE_RUNTIME_DIR}/secrets/knowledge/obsidian_gui_password")"
-      echo
-      echo "## Dockhand"
-      echo "No separate login: access is gated by Authelia (forge-admins). Docker environment 'ai-forge' is pre-registered."
     } > "$SEED_SUMMARY_FILE"
   )
   chmod 600 "$SEED_SUMMARY_FILE"
@@ -81,7 +78,7 @@ seed_print_summary() {
   log "URLs (self-signed certificate; *.forge.localhost resolves to 127.0.0.1 in browsers):"
   seed_urls | sed 's/^/  /'
   log ""
-  log "Generated credentials (mode 600): ${SEED_SUMMARY_FILE}"
+  log "Logins and tokens (mode 600): ${SEED_SUMMARY_FILE}"
   if [ ! -s "${FORGE_RUNTIME_DIR}/secrets/agents/anthropic_api_key" ]; then
     log "Still needed from you: ANTHROPIC_API_KEY (agents cannot call the model without it; see config/agents/README.md)."
   fi

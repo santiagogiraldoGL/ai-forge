@@ -5,7 +5,8 @@
 # All API calls run through `docker exec gitea curl` against 127.0.0.1:3000; credentials are
 # handed to curl on stdin (curl -K -), so they never appear in a process argument list.
 #
-# Users: forge-admin (site admin; same password as the LDAP forge-admin) and forge-worker (bot).
+# Users: forge-admin (site admin; fixed password forge-admin, same as the LDAP user) and forge-worker
+# (bot; fixed password forge-worker). Tokens are random.
 # Tokens (files under .runtime/secrets/):
 #   seed/gitea_admin_token         forge-admin, scope all (operator use)
 #   agents/gitea_worker_token      forge-worker, repo + issue write (read by claude-api/opencode-api)
@@ -156,8 +157,8 @@ seed_gitea() {
   GITEA_CID="$(seed_container gitea)"
   [ -n "$GITEA_CID" ] || die "gitea is not running"
 
-  seed_ensure_password forge_admin_password
-  seed_ensure_password forge_worker_password
+  seed_set_fixed_password forge_admin_password "$FORGE_ADMIN_LOGIN_PASSWORD"
+  seed_set_fixed_password forge_worker_password "$FORGE_WORKER_LOGIN_PASSWORD"
   gitea_ensure_user "$GITEA_ADMIN_USER" forge-admin@forge.localhost "$(seed_secret_path forge_admin_password)" true
   gitea_ensure_user "$GITEA_WORKER_USER" forge-worker@forge.localhost "$(seed_secret_path forge_worker_password)" false
 

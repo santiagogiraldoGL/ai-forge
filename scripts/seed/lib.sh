@@ -13,6 +13,18 @@ FORGE_HTTPS_PORT="${FORGE_HTTPS_PORT:-8443}"
 FORGE_BIND_ADDRESS="${FORGE_BIND_ADDRESS:-$(env_value FORGE_BIND_ADDRESS)}"
 FORGE_BIND_ADDRESS="${FORGE_BIND_ADDRESS:-127.0.0.1}"
 
+# Fixed human logins of this throwaway local exercise stack: every password equals its username,
+# except the LLDAP admin (LLDAP refuses passwords shorter than 8 characters, so `adminadmin`).
+# Intentionally weak and only safe because every service is published on 127.0.0.1 only.
+# API tokens and internal service secrets stay random.
+LLDAP_ADMIN_FIXED_PASSWORD="adminadmin"
+FORGE_ADMIN_LOGIN_PASSWORD="forge-admin"
+DEVELOPER_LOGIN_PASSWORD="developer"
+FORGE_WORKER_LOGIN_PASSWORD="forge-worker"
+GRAFANA_FIXED_ADMIN_PASSWORD="admin"
+OBSIDIAN_FIXED_GUI_USER="forge"
+OBSIDIAN_FIXED_GUI_PASSWORD="forge"
+
 seed_step() { printf '\n-- %s\n' "$*"; }
 seed_ok()   { printf '   ok      %s\n' "$*"; }
 seed_made() { printf '   created %s\n' "$*"; }
@@ -55,13 +67,15 @@ seed_read_secret() { # file path -> stdout (no trailing newline handling needed:
   cat "$1"
 }
 
-# Creates a random password once (24 alphanumeric characters); an existing file is kept.
-seed_ensure_password() { # name
+# Writes a fixed, deliberately weak login password (this is a throwaway local exercise stack, every
+# port is published on 127.0.0.1 only). The file is rewritten whenever its content differs, so a
+# stack seeded earlier with a random password converges: the next login check fails with the new
+# value and the per-service ensure functions reset the account.
+seed_set_fixed_password() { # name value
   local path; path="$(seed_secret_path "$1")"
   mkdir -p "$SEED_SECRETS_DIR"; chmod 700 "$SEED_SECRETS_DIR"
-  if [ -s "$path" ]; then return 0; fi
-  ( umask 077; openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-24 | tr -d '\n' > "$path" )
-  [ -s "$path" ] || die "could not generate password ${1}"
+  if [ -s "$path" ] && [ "$(cat "$path")" = "$2" ]; then return 0; fi
+  ( umask 077; printf '%s' "$2" > "$path" )
 }
 
 seed_write_secret() { # name  (value on stdin)

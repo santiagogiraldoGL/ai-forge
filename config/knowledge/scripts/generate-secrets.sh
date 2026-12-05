@@ -2,7 +2,11 @@
 # Create the knowledge module's secret files under .runtime/secrets/knowledge/ (Git-ignored).
 # Idempotent: existing non-empty files are never overwritten. Secret values are never printed.
 #
-#   obsidian_api_key, obsidian_gui_password   generated here (random, 48 hex characters)
+#   obsidian_api_key                          generated here (random, 48 hex characters)
+#   obsidian_gui_password                     fixed `forge` (the image login is CUSTOM_USER=forge, so
+#                                             username = password). Deliberately weak: throwaway local
+#                                             exercise stack, every port is published on 127.0.0.1
+#                                             only. Always rewritten, so an older random value converges.
 #   pageindex_llm_api_key                     taken from $PAGEINDEX_LLM_API_KEY if set, else left
 #                                             empty (indexing fails clearly; everything else works)
 set -euo pipefail
@@ -27,7 +31,8 @@ write_secret() { # name value
 random_secret() { openssl rand -hex 24 | tr -d '\n'; }
 
 write_secret obsidian_api_key "$( [[ -s "${secrets_dir}/obsidian_api_key" ]] || random_secret )"
-write_secret obsidian_gui_password "$( [[ -s "${secrets_dir}/obsidian_gui_password" ]] || random_secret )"
+printf '%s' "forge" > "${secrets_dir}/obsidian_gui_password"; chmod 644 "${secrets_dir}/obsidian_gui_password"
+echo "fixed    obsidian_gui_password (login forge / forge)"
 write_secret pageindex_llm_api_key "${PAGEINDEX_LLM_API_KEY:-}"
 
 # Host data directories, when FORGE_DATA_DIR is exported (see the README for ownership).
