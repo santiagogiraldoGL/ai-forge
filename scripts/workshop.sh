@@ -155,10 +155,13 @@ find .runtime/secrets -type f -exec wc -c {} + 2>/dev/null | sed 's#^ *##'
 echo "-- empty secret files (expected only: runner_registration_token, any LLM key placeholder):"
 find .runtime/secrets -type f -empty
 
+step "3b. Local TLS certificate (mkcert; scripts/certs.sh, idempotent, never runs 'mkcert -install')"
+bash scripts/certs.sh || echo "WARN: scripts/certs.sh failed; Traefik falls back to its self-signed certificate (browser warning)."
+
 set -a; . ./.env; set +a
 FILES=()
 for f in infra/compose/compose.yaml infra/compose/compose.identity.yaml infra/compose/compose.scm.yaml infra/compose/compose.agents.yaml \
-         infra/compose/compose.knowledge.yaml infra/compose/compose.observability.yaml infra/compose/compose.management.yaml; do
+         infra/compose/compose.knowledge.yaml infra/compose/compose.observability.yaml infra/compose/compose.management.yaml infra/compose/compose.dashboard.yaml; do
   [[ -f "$f" ]] && FILES+=(-f "$f")
 done
 DC=(docker compose -p ai-forge --env-file .env "${FILES[@]}")
@@ -216,6 +219,14 @@ if [[ -s "$SUMMARY_FILE" ]]; then
   } >&3
 else
   echo "WARN: $SUMMARY_FILE is missing or empty; run 'bash scripts/seed.sh summary'."
+fi
+if ! bash scripts/certs.sh --check >&3 2>&1; then
+  {
+    echo
+    echo "TRUST THE LOCAL CERTIFICATE (one time, run it yourself; it asks for your macOS password):"
+    echo "    mkcert -install"
+    echo "Then quit and reopen Brave (Cmd+Q). Until then the browser shows a certificate warning."
+  } >&3
 fi
 echo "Log: $LOG (does not contain the logins)"
 echo "To stop (keeps volumes/networks): just down"

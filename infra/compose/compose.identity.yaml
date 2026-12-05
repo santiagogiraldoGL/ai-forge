@@ -38,6 +38,8 @@ services:
       - "${FORGE_BIND_ADDRESS:-127.0.0.1}:${FORGE_HTTPS_PORT:-8443}:8443"
     volumes:
       - ../../config/identity/traefik/dynamic:/etc/traefik/dynamic:ro
+      # mkcert certificate pair written by scripts/certs.sh (git-ignored, read-only here).
+      - ${FORGE_RUNTIME_DIR:-../../.runtime}/certs:/etc/traefik/certs:ro
     networks:
       - edge
       - app

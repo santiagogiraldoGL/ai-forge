@@ -1,0 +1,10 @@
+# Locally trusted certificate from mkcert (scripts/certs.sh writes the files into
+# ${FORGE_RUNTIME_DIR:-.runtime}/certs, mounted read-only at /etc/traefik/certs).
+# It covers forge.localhost and *.forge.localhost, so Traefik selects it by SNI for every route.
+# Deliberately no `stores.default.defaultCertificate`: when its files are missing Traefik fails every
+# TLS handshake instead of falling back. As a plain certificate entry, missing files only log an error
+# and Traefik keeps serving its built-in self-signed certificate.
+tls:
+  certificates:
+    - certFile: /etc/traefik/certs/forge.pem
+      keyFile: /etc/traefik/certs/forge-key.pem
