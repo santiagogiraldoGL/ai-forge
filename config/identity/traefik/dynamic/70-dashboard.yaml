@@ -1,0 +1,15 @@
+# Dashboard on the apex host. `*.forge.localhost` does not match the apex `forge.localhost`, so
+# Authelia has its own access rule for it (config/identity/authelia/configuration.yml).
+http:
+  routers:
+    dashboard:
+      rule: 'Host(`forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [authelia, security-headers]
+      service: dashboard
+      tls: {}
+  services:
+    dashboard:
+      loadBalancer:
+        servers:
+          - url: 'http://dashboard:3000'

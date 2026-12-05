@@ -1,0 +1,72 @@
+# Links use the browser-facing URLs ({{HOMEPAGE_VAR_HTTPS_PORT}} comes from FORGE_HTTPS_PORT in
+# compose.dashboard.yaml). siteMonitor URLs are internal service names on the app network, never the
+# browser host names. Demo logins are the fixed weak exercise logins (scripts/seed/lib.sh); API tokens
+# and other random secrets never appear here.
+- Identity:
+    - Authelia portal:
+        icon: authelia.png
+        href: https://auth.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Single sign-on for the protected UIs. Login forge-admin / forge-admin
+        siteMonitor: http://authelia:9091/api/health
+    - LLDAP admin:
+        icon: lldap.png
+        href: https://lldap.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Users and groups directory. Login admin / adminadmin
+        siteMonitor: http://lldap:17170/
+
+- Source:
+    - Gitea:
+        icon: gitea.png
+        href: https://git.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Git hosting, issues and pull requests. Login forge-admin / forge-admin
+        siteMonitor: http://gitea:3000/api/healthz
+
+- Agents:
+    - Agents API:
+        icon: mdi-robot-outline
+        href: https://agents.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}/healthz
+        description: Claude Code run API (health check). /v1/runs needs a bearer token
+
+- Knowledge:
+    - Obsidian vault:
+        icon: obsidian.png
+        href: https://vault.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Vault GUI (forge-admins). Login forge / forge
+
+- Observability:
+    - Grafana:
+        icon: grafana.png
+        href: https://grafana.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Dashboards and log exploration. Login admin / admin
+        siteMonitor: http://grafana:3000/api/health
+    - Dozzle logs:
+        icon: dozzle.png
+        href: https://logs.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Live container logs (forge-admins)
+        siteMonitor: http://dozzle:8080/healthcheck
+
+- Management:
+    - Dockhand:
+        icon: mdi-docker
+        href: https://dockhand.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Docker inspection and operations (forge-admins, no separate login)
+
+- Demo logins:
+    - LLDAP admin:
+        icon: mdi-account-key-outline
+        description: admin / adminadmin
+    - Forge admin (Authelia, Gitea):
+        icon: mdi-account-key-outline
+        description: forge-admin / forge-admin
+    - Developer (Authelia):
+        icon: mdi-account-outline
+        description: developer / developer
+    - Gitea bot:
+        icon: mdi-robot-outline
+        description: forge-worker / forge-worker
+    - Grafana admin:
+        icon: mdi-account-key-outline
+        description: admin / admin
+    - Obsidian GUI:
+        icon: mdi-account-outline
+        description: forge / forge

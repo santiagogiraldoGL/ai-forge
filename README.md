@@ -41,6 +41,17 @@ It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/to
 
 Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random. `--generate-passwords` is still accepted but no human login is generated any more; Gitea/claude-api/opencode tokens, database passwords and the Authelia/LLDAP secrets are always random. A stack seeded earlier with random passwords converges to these values when `just workshop` (or `scripts/seed.sh`) is re-run. Supply `ANTHROPIC_API_KEY` yourself for the agents. The script is safe to re-run.
 
+## Dashboard and trusted HTTPS
+
+- `https://forge.localhost:8443` is the landing page: every app of the stack with links, short descriptions and the demo logins (Authelia login first). Config: `config/dashboard/`.
+- Trusted HTTPS (Brave/macOS): `just workshop` runs `scripts/certs.sh`, which creates a mkcert certificate for `forge.localhost` and `*.forge.localhost`. Run this once yourself (it modifies the macOS trust store and asks for your password), then quit and reopen Brave:
+
+  ```bash
+  mkcert -install
+  ```
+
+  Firefox: the same command also covers Firefox when its profile is found. Undo with `mkcert -uninstall`. Details and verification: [`config/identity/README.md`](config/identity/README.md#trusted-https-bravemacos).
+
 ## Structure
 
 - `AGENTS.md`: lead/subagent working agreement and quality bar.

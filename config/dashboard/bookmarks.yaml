@@ -1,0 +1,3 @@
+# Intentionally empty: every link lives in services.yaml. The file must exist because the
+# read-only config mount prevents Homepage from creating its skeleton files.
+[]

@@ -45,7 +45,10 @@ access_control:
         - 'dockhand.forge.localhost'
         - 'vault.forge.localhost'
       policy: 'deny'
-    - domain: '*.forge.localhost'
+    # '*.forge.localhost' does not match the apex host, which serves the dashboard.
+    - domain:
+        - 'forge.localhost'
+        - '*.forge.localhost'
       policy: 'one_factor'
 
 session:

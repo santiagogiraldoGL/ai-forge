@@ -1,0 +1,31 @@
+title: Agentic Forge
+description: Local exercise stack. Every service is published on 127.0.0.1 only.
+theme: dark
+color: slate
+headerStyle: boxedWidgets
+hideVersion: true
+disableUpdateCheck: true
+statusStyle: dot
+target: _blank
+layout:
+  Identity:
+    style: row
+    columns: 2
+  Source:
+    style: row
+    columns: 1
+  Agents:
+    style: row
+    columns: 1
+  Knowledge:
+    style: row
+    columns: 1
+  Observability:
+    style: row
+    columns: 2
+  Management:
+    style: row
+    columns: 1
+  Demo logins:
+    style: row
+    columns: 3

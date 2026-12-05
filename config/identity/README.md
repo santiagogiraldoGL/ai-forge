@@ -7,9 +7,9 @@ Compose overlay: `infra/compose/compose.identity.yaml`.
 
 - Traefik is the only service that publishes host ports: `${FORGE_BIND_ADDRESS:-127.0.0.1}:${FORGE_HTTP_PORT:-8080}` (redirects to HTTPS) and `...:${FORGE_HTTPS_PORT:-8443}`. Authelia and LLDAP join only `ai-forge-app`; Traefik joins `ai-forge-edge`, `ai-forge-app` and (only to route `agents.forge.localhost` to `claude-api`) `ai-forge-exec`.
 - Traefik uses the **file provider**, so it needs no Docker socket. Routes live in `config/identity/traefik/dynamic/`. Later modules add their routes as extra files there and protect UIs with the `authelia@file` middleware (integration wave).
-- TLS uses Traefik's built-in self-signed default certificate. Local certificate trust (e.g. mkcert) is owned by the integration wave. The Traefik dashboard/API is disabled.
+- TLS uses a certificate from a local mkcert CA (see "Trusted HTTPS (Brave/macOS)" below); without it Traefik falls back to its built-in self-signed certificate. The Traefik dashboard/API is disabled.
 - Hostnames: `auth.forge.localhost` (Authelia portal), `lldap.forge.localhost` (LLDAP admin UI, its own login; an addition to the contract hostname list, needed so operators can create the Authelia bind user).
-- Authelia default policy is `deny`; `*.forge.localhost` requires `one_factor`. Tighten to `two_factor` once TOTP enrollment is in place.
+- Authelia default policy is `deny`; `forge.localhost` (the dashboard, apex host) and `*.forge.localhost` require `one_factor` (the wildcard does not match the apex, hence the explicit entry). Tighten to `two_factor` once TOTP enrollment is in place.
 
 ## Required environment variables
 
@@ -74,3 +74,30 @@ tests/smoke/identity/run.sh
 - LLDAP `LLDAP_LDAP_USER_PASS_FILE` support and the `/app/lldap healthcheck --config-file /data/lldap_config.toml` healthcheck are from upstream memory, not confirmed in fetched docs.
 - Authelia healthcheck uses busybox `wget` against `/api/health`.
 - Compose secret files are bind-mounted with host ownership; on Linux hosts they must be readable by `FORGE_IDENTITY_UID`.
+
+## Trusted HTTPS (Brave/macOS)
+
+`scripts/certs.sh` (called by `just workshop`, safe to re-run) creates a certificate for `forge.localhost`, `*.forge.localhost`, `localhost`, `127.0.0.1` and `::1` with [mkcert](https://github.com/FiloSottile/mkcert). Files: `${FORGE_RUNTIME_DIR:-.runtime}/certs/forge.pem` and `forge-key.pem` (git-ignored; the key never enters Git). It is skipped while the certificate is valid for more than 30 days, covers all names and was issued by the current CA. `compose.identity.yaml` mounts the directory read-only into Traefik and `traefik/dynamic/00-tls.yaml` loads it. The file is a plain `tls.certificates` entry on purpose: with a `stores.default.defaultCertificate` pointing at missing files Traefik fails every handshake, whereas a missing certificate entry only logs an error and Traefik serves its self-signed certificate. After the first run, recreate Traefik (`just up`) so it mounts the new files; later renewals are picked up by the file watcher.
+
+mkcert is installed with `arch -arm64 /opt/homebrew/bin/brew install mkcert` on Apple Silicon (plain `brew` can run under Rosetta). The script never trusts the CA itself, because that changes the system trust store and asks for your password. Run once, yourself:
+
+```bash
+mkcert -install            # adds the mkcert root CA to the login keychain (and Firefox NSS, Java if present)
+```
+
+Then quit Brave completely (Cmd+Q) and reopen it. Brave on macOS uses the system keychain, so no browser setting is needed. Firefox: `mkcert -install` also covers Firefox when it finds its profile; restart Firefox afterwards.
+
+Verify without a browser:
+
+```bash
+bash scripts/certs.sh --check      # read-only: is the root CA trusted by this Mac?
+openssl s_client -connect 127.0.0.1:${FORGE_HTTPS_PORT:-8443} -servername git.forge.localhost \
+  -CAfile "$(mkcert -CAROOT)/rootCA.pem" </dev/null | grep 'Verify return code'   # 0 (ok)
+bash tests/smoke/identity/tls.sh
+```
+
+Undo: `mkcert -uninstall` removes the root CA from the trust stores; delete `$(mkcert -CAROOT)` to destroy the CA and its key. Anyone who gets `rootCA-key.pem` can mint certificates your Mac trusts, so keep it private.
+
+## Dashboard (apex host)
+
+`https://forge.localhost:${FORGE_HTTPS_PORT:-8443}` serves the landing page (`compose.dashboard.yaml`, config in `config/dashboard/`), routed by `traefik/dynamic/70-dashboard.yaml` behind Authelia. See `config/dashboard/README.md`.

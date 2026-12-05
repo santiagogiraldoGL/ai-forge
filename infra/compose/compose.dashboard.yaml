@@ -1,0 +1,41 @@
+# Dashboard module: gethomepage/homepage landing page at https://forge.localhost:${FORGE_HTTPS_PORT:-8443}.
+# Static links and demo logins from config/dashboard/ (read-only bind mount). No Docker socket, no
+# published ports: Traefik (identity module) routes the apex host
+# (config/identity/traefik/dynamic/70-dashboard.yaml) behind Authelia. See config/dashboard/README.md.
+
+services:
+  dashboard:
+    image: ghcr.io/gethomepage/homepage:v2.5.0
+    restart: unless-stopped
+    environment:
+      # Homepage rejects requests whose Host header is not listed here.
+      HOMEPAGE_ALLOWED_HOSTS: "forge.localhost:${FORGE_HTTPS_PORT:-8443}"
+      # Substituted into config/dashboard/*.yaml as {{HOMEPAGE_VAR_HTTPS_PORT}} (browser-facing links).
+      HOMEPAGE_VAR_HTTPS_PORT: "${FORGE_HTTPS_PORT:-8443}"
+      # The config mount is read-only: log to stdout (Dozzle/Loki) instead of /app/config/logs.
+      LOG_TARGETS: stdout
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      - ../../config/dashboard:/app/config:ro
+    networks:
+      # app only: reaches Authelia, LLDAP, Gitea, Grafana and Dozzle for the status dots.
+      - app
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /app/.next/cache:uid=1000,gid=1000
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      # Same probe as the image's own HEALTHCHECK (busybox wget is present in the image).
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider -Y off http://127.0.0.1:3000/api/healthcheck || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
