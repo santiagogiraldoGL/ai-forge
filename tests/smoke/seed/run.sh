@@ -4,6 +4,8 @@
 # result is a failure, and the script fails if fewer than the expected number of checks ran.
 # All probes run inside containers (docker exec); nothing is sent from the host to the network.
 # Secret values are used only through the seed helpers (stdin/curl config) and never printed.
+# The fixed exercise logins (username = password, LLDAP admin adminadmin; see scripts/seed/lib.sh) are
+# verified with real authentication against LLDAP, Gitea and Grafana, not just by reading files.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,8 +15,9 @@ repo_root="$(cd "${here}/../../.." && pwd)"
 . "${repo_root}/scripts/seed/identity.sh"
 . "${repo_root}/scripts/seed/gitea.sh"
 . "${repo_root}/scripts/seed/grafana.sh"
+. "${repo_root}/scripts/seed/knowledge.sh"
 
-expected_checks=27
+expected_checks=33
 ran=0
 failures=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -46,6 +49,30 @@ service_healthy() { # service
 }
 ldap_login_works() { # user password_file
   [ -s "$2" ]; lldap_login "$1" < "$2" | grep -q .
+}
+ldap_fixed_login_works() { # user password : authenticates against LLDAP with the literal password
+  printf '%s' "$2" | lldap_login "$1" | grep -q .
+}
+gitea_basic_login_works() { # user password : Gitea API basic auth, password handed over a pipe
+  gitea_basic "$1" <(printf '%s' "$2") GET /user
+  [ "$GITEA_STATUS" = "200" ]
+  [ "$(printf '%s' "$GITEA_BODY" | jq -r .login)" = "$1" ]
+}
+grafana_fixed_login_works() { # no reset: a failing login must fail the test
+  GRAFANA_CID="$(seed_container grafana)"; [ -n "$GRAFANA_CID" ]
+  GRAFANA_ADMIN_PASSWORD="$GRAFANA_FIXED_ADMIN_PASSWORD" GRAFANA_ADMIN_USER=admin grafana_get /api/user | jq -e '.login == "admin" and .isGrafanaAdmin == true'
+}
+obsidian_fixed_login_applied() {
+  obsidian_gui_password_applied "$(seed_container obsidian)"
+}
+summary_lists_fixed_logins() {
+  local file="${FORGE_RUNTIME_DIR}/seed-summary.txt"
+  grep -q "^LLDAP admin .* admin / ${LLDAP_ADMIN_FIXED_PASSWORD}\$" "$file"
+  grep -q "^Forge admin .* forge-admin / ${FORGE_ADMIN_LOGIN_PASSWORD}\$" "$file"
+  grep -q "^Developer .* developer / ${DEVELOPER_LOGIN_PASSWORD}\$" "$file"
+  grep -q "^Gitea bot user .* forge-worker / ${FORGE_WORKER_LOGIN_PASSWORD}\$" "$file"
+  grep -q "^Grafana admin .* admin / ${GRAFANA_FIXED_ADMIN_PASSWORD}\$" "$file"
+  grep -q "^Obsidian GUI .* ${OBSIDIAN_FIXED_GUI_USER} / ${OBSIDIAN_FIXED_GUI_PASSWORD}\$" "$file"
 }
 in_group() { # user group
   LLDAP_TOKEN="$(lldap_login admin < "${IDENTITY_SECRETS_DIR}/lldap_admin_password")"
@@ -107,10 +134,11 @@ agents_have_worker_token() {
 check "authelia container healthy (startup check passes)" service_healthy authelia
 check "lldap container healthy" service_healthy lldap
 check "traefik container healthy" service_healthy traefik
-check "LDAP admin can log in" ldap_login_works admin "${IDENTITY_SECRETS_DIR}/lldap_admin_password"
+check "LDAP admin logs in with admin / adminadmin" ldap_fixed_login_works admin "$LLDAP_ADMIN_FIXED_PASSWORD"
+check "lldap_admin_password secret file equals the account password" ldap_login_works admin "${IDENTITY_SECRETS_DIR}/lldap_admin_password"
 check "LDAP bind user authelia can log in" ldap_login_works authelia "${IDENTITY_SECRETS_DIR}/authelia_ldap_bind_password"
-check "LDAP forge-admin can log in" ldap_login_works forge-admin "$(seed_secret_path forge_admin_password)"
-check "LDAP developer can log in" ldap_login_works developer "$(seed_secret_path developer_password)"
+check "LDAP forge-admin logs in with forge-admin / forge-admin" ldap_fixed_login_works forge-admin "$FORGE_ADMIN_LOGIN_PASSWORD"
+check "LDAP developer logs in with developer / developer" ldap_fixed_login_works developer "$DEVELOPER_LOGIN_PASSWORD"
 check "authelia is in lldap_strict_readonly" in_group authelia lldap_strict_readonly
 check "forge-admin is in forge-admins" in_group forge-admin forge-admins
 check "developer is in forge-users" in_group developer forge-users
@@ -128,9 +156,14 @@ check "org forge and repo forge/hello-forge with README exist" org_and_repo_exis
 check "worker can read forge/hello-forge via team membership" worker_can_read_repo
 check "gitea runner registered, online and idle" runner_idle
 check "dockhand has the ai-forge environment on the socket proxy" dockhand_environment
+check "gitea forge-admin basic auth works (forge-admin / forge-admin)" gitea_basic_login_works forge-admin "$FORGE_ADMIN_LOGIN_PASSWORD"
+check "gitea forge-worker basic auth works (forge-worker / forge-worker)" gitea_basic_login_works forge-worker "$FORGE_WORKER_LOGIN_PASSWORD"
+check "grafana admin / admin authenticates against the API" grafana_fixed_login_works
+check "obsidian GUI container applied the fixed password (forge / forge)" obsidian_fixed_login_applied
 check "grafana admin login, Loki datasource and dashboards healthy" grafana_ready
 check "agents containers mounted a non-empty worker token" agents_have_worker_token
 check "seed-summary.txt is mode 600 and complete" summary_file_private
+check "seed-summary.txt lists the fixed username / password pairs" summary_lists_fixed_logins
 
 if [ "$ran" -lt "$expected_checks" ]; then
   echo "FAIL  only ${ran} checks ran, expected at least ${expected_checks}" >&2
