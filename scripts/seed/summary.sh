@@ -23,7 +23,7 @@ Gitea             https://git.forge.localhost:${port}
 Grafana           https://grafana.forge.localhost:${port}
 Dozzle (logs)     https://logs.forge.localhost:${port}   (Authelia, forge-admins)
 Dockhand          https://dockhand.forge.localhost:${port}   (Authelia, forge-admins)
-Obsidian vault    https://vault.forge.localhost:${port}   (Authelia, forge-admins; GUI password below)
+Obsidian vault    https://vault.forge.localhost:${port}   (Authelia, forge-admins; no separate login)
 Agents API        https://agents.forge.localhost:${port}   (claude-api: /v1/runs with bearer token, /healthz)
 EOF
 }
@@ -50,7 +50,6 @@ seed_write_summary() {
       echo "Gitea site admin (own login)          admin / $(summary_value "$(seed_secret_path gitea_admin_password)")"
       echo "Gitea bot user (own login)            forge-worker / $(summary_value "$(seed_secret_path forge_worker_password)")"
       echo "Grafana admin (own login)             ${grafana_user} / ${grafana_password}"
-      echo "Obsidian GUI (own login)              forge / $(summary_value "${FORGE_RUNTIME_DIR}/secrets/knowledge/obsidian_gui_password")"
       echo "Dockhand                              no separate login: Authelia (forge-admins); Docker environment 'ai-forge' is pre-registered"
       echo
       echo "## Random secrets (API tokens; not weakened)"

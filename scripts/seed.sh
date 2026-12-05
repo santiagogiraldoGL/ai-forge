@@ -5,11 +5,11 @@
 #   scripts/seed.sh identity   phase 1: LLDAP users/groups (needs only `lldap` running; run it
 #                              BEFORE `just up`, because Authelia's startup check needs the bind user)
 #   scripts/seed.sh services   phase 3: Gitea (users, tokens, org, repo, runner), Dockhand, Grafana
-#                              login, Obsidian GUI login; needs the full stack up (`just up`)
+#                              login, Obsidian (drops its own web login); needs the full stack up (`just up`)
 #   scripts/seed.sh all        both, in order (the stack must already be up)
 #   scripts/seed.sh summary      only rewrite seed-summary.txt and print the URL list
 #
-# Knowledge (W01-D): the Obsidian GUI login is fixed (forge / forge, see scripts/seed/knowledge.sh);
+# Knowledge (W01-D): the Obsidian web UI has no login of its own (Authelia is the gate; see scripts/seed/knowledge.sh);
 # its other secrets come from config/knowledge/scripts/generate-secrets.sh and its route is
 # config/identity/traefik/dynamic/60-knowledge.yaml.
 #

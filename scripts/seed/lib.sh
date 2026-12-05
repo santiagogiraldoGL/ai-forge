@@ -21,8 +21,6 @@ LLDAP_ADMIN_FIXED_PASSWORD="adminadmin"
 DEVELOPER_LOGIN_PASSWORD="developer"
 FORGE_WORKER_LOGIN_PASSWORD="forge-worker"
 GRAFANA_FIXED_ADMIN_PASSWORD="admin"
-OBSIDIAN_FIXED_GUI_USER="forge"
-OBSIDIAN_FIXED_GUI_PASSWORD="forge"
 
 seed_step() { printf '\n-- %s\n' "$*"; }
 seed_ok()   { printf '   ok      %s\n' "$*"; }

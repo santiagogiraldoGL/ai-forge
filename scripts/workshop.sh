@@ -194,7 +194,7 @@ step "9. Status"
 just doctor || true
 
 if [[ "$REGISTER_RUNNER" == 1 ]]; then
-  step "10. Phase 3: seed services (Gitea, runner registration, Dockhand, Grafana login, Obsidian GUI login)"
+  step "10. Phase 3: seed services (Gitea, runner registration, Dockhand, Grafana login, Obsidian web login removal)"
   bash scripts/seed.sh services || echo "WARN: services seed failed; fix the cause and re-run 'bash scripts/seed.sh services' (idempotent)"
 fi
 
