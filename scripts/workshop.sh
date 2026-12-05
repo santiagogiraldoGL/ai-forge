@@ -6,15 +6,16 @@
 # brings up the whole stack, seeds Gitea/Dockhand/Grafana, registers the runner and runs the
 # smoke tests. Safe to re-run.
 # It never edits .env.example. Output is also written to .runtime/workshop-<UTC timestamp>.log.
-# Generated logins are saved to .runtime/seed-summary.txt and printed on the terminal at the end
-# (exercise repo: not written to the log file).
+# Logins (username/password pairs, deliberately weak: throwaway local exercise stack, every service is
+# published on 127.0.0.1 only) and the random API tokens are saved to .runtime/seed-summary.txt and
+# printed on the terminal at the end (exercise repo: not written to the log file).
 # .runtime/ is git-ignored.
 set -uo pipefail
 
 ############################ SETTINGS (fill out) ############################
 # Leave these empty to be prompted (values already in .env are reused without asking).
 FORGE_DATA_DIR="${FORGE_DATA_DIR:-}"                 # prompted if empty; default suggestion ~/ai-forge-data
-GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-}" # prompted (hidden) if empty
+GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-}" # default `admin` (weak on purpose, 127.0.0.1 only)
 DOCKHAND_ENCRYPTION_KEY="${DOCKHAND_ENCRYPTION_KEY:-}" # leave empty to auto-generate (openssl rand -hex 32)
 
 # Extra variables the agents/SCM/identity modules asked for. Add NAME=value lines here.
@@ -36,8 +37,9 @@ Usage: bash scripts/workshop.sh [options]
 
   --data-dir PATH             absolute FORGE_DATA_DIR (default: reuse .env, else ask)
   --grafana-password-file F   read the Grafana admin password from file F (first line)
-  --generate-passwords        generate random values for any password not otherwise supplied
-                              (stored in .env only, never printed)
+  --generate-passwords        accepted for compatibility; human logins are fixed (username = password,
+                              LLDAP admin adminadmin) so nothing is generated for them. API tokens and
+                              internal service secrets are always random.
   --set NAME=VALUE            extra .env variable; repeatable
   --env-file F                file of NAME=VALUE lines to load as extra .env variables
   --no-build                  skip `docker compose build`
@@ -46,7 +48,7 @@ Usage: bash scripts/workshop.sh [options]
   --non-interactive           never prompt; abort if a required value is missing
   -h, --help                  show this help
 
-Environment variables FORGE_DATA_DIR, GRAFANA_ADMIN_PASSWORD, DOCKHAND_ENCRYPTION_KEY
+Environment variables FORGE_DATA_DIR, GRAFANA_ADMIN_PASSWORD (default: admin), DOCKHAND_ENCRYPTION_KEY
 are also honoured. Avoid passing passwords with --set or on the command line: they show up
 in the process list and shell history. Use --grafana-password-file, --generate-passwords,
 or environment variables instead.
@@ -100,26 +102,17 @@ ask() { # ask VAR "prompt" [default] : prompt only if VAR is empty
   if [[ -n "$default" ]]; then read -r -p "$prompt [$default]: " reply; reply="${reply:-$default}"; else read -r -p "$prompt: " reply; fi
   printf -v "$var" '%s' "$reply"
 }
-ask_secret() { # ask_secret VAR "prompt" : hidden input, asked twice
-  local var="$1" prompt="$2" a b
-  [[ -n "${!var}" ]] && return 0
-  if [[ "$GENERATE_PASSWORDS" == 1 ]]; then printf -v "$var" '%s' "$(openssl rand -base64 24 | tr -d '/+=\n' | cut -c1-24)"; echo "generated $var (stored in .env only)"; return 0; fi
-  if [[ "$NON_INTERACTIVE" == 1 || ! -t 0 ]]; then die "$var is not set and cannot be prompted (use --grafana-password-file, --generate-passwords or the env var)."; fi
-  while :; do
-    read -r -s -p "$prompt: " a; echo; read -r -s -p "Repeat: " b; echo
-    [[ -n "$a" && "$a" == "$b" ]] && break
-    echo "Empty or not matching, try again."
-  done
-  printf -v "$var" '%s' "$a"
-}
 # Reuse a value already in .env before asking.
 env_value() { [[ -f .env ]] && grep -m1 "^$1=" .env | cut -d= -f2-; }
 [[ -n "$FORGE_DATA_DIR" ]] || FORGE_DATA_DIR="$(env_value FORGE_DATA_DIR)"
 case "$FORGE_DATA_DIR" in /absolute/*|"") FORGE_DATA_DIR="" ;; esac   # ignore the template placeholder
 ask FORGE_DATA_DIR "Absolute path for local Forge data (will be created)" "$HOME/ai-forge-data"
 [[ "$FORGE_DATA_DIR" == /* ]] || die "FORGE_DATA_DIR must be an absolute path."
-[[ -n "$GRAFANA_ADMIN_PASSWORD" ]] || GRAFANA_ADMIN_PASSWORD="$(env_value GRAFANA_ADMIN_PASSWORD)"
-ask_secret GRAFANA_ADMIN_PASSWORD "Choose the Grafana admin password"
+# Weak on purpose (throwaway local exercise stack, 127.0.0.1 only). The override
+# (--grafana-password-file / GRAFANA_ADMIN_PASSWORD) wins; otherwise the login is admin/admin and an
+# older random value in .env is replaced by set_env below.
+GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-admin}"
+if [[ "$GENERATE_PASSWORDS" == 1 ]]; then echo "--generate-passwords: human logins are fixed; API tokens and internal secrets are always random."; fi
 git check-ignore -q .env || die ".env is not git-ignored; refusing to write secrets."
 command -v openssl >/dev/null || die "openssl is required."
 
@@ -198,7 +191,7 @@ step "9. Status"
 just doctor || true
 
 if [[ "$REGISTER_RUNNER" == 1 ]]; then
-  step "10. Phase 3: seed services (Gitea, runner registration, Dockhand, Grafana check)"
+  step "10. Phase 3: seed services (Gitea, runner registration, Dockhand, Grafana login, Obsidian GUI login)"
   bash scripts/seed.sh services || echo "WARN: services seed failed; fix the cause and re-run 'bash scripts/seed.sh services' (idempotent)"
 fi
 
@@ -211,7 +204,7 @@ done < <(find tests/smoke -mindepth 2 -type f -name '*.sh' ! -name 'lib.sh' | so
 step "DONE"
 echo "Smoke result: $([[ $rc_total -eq 0 ]] && echo ALL PASSED || echo FAILURES - see above)"
 bash scripts/seed.sh summary   # (re)writes the summary file and prints URLs and its path
-# This is an exercise repo with random seeded logins: show them on the terminal (fd 3) so they
+# This is an exercise repo with fixed weak logins and random tokens: show them on the terminal (fd 3) so they
 # are known. They go to the terminal only, not to the log file.
 SUMMARY_FILE="${FORGE_RUNTIME_DIR:-$ROOT/.runtime}/seed-summary.txt"
 if [[ -s "$SUMMARY_FILE" ]]; then
