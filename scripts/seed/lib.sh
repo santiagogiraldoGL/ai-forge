@@ -18,7 +18,6 @@ FORGE_BIND_ADDRESS="${FORGE_BIND_ADDRESS:-127.0.0.1}"
 # Intentionally weak and only safe because every service is published on 127.0.0.1 only.
 # API tokens and internal service secrets stay random.
 LLDAP_ADMIN_FIXED_PASSWORD="adminadmin"
-FORGE_ADMIN_LOGIN_PASSWORD="forge-admin"
 DEVELOPER_LOGIN_PASSWORD="developer"
 FORGE_WORKER_LOGIN_PASSWORD="forge-worker"
 GRAFANA_FIXED_ADMIN_PASSWORD="admin"

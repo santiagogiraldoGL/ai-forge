@@ -5,10 +5,11 @@
 # All API calls run through `docker exec gitea curl` against 127.0.0.1:3000; credentials are
 # handed to curl on stdin (curl -K -), so they never appear in a process argument list.
 #
-# Users: forge-admin (site admin; fixed password forge-admin, same as the LDAP user) and forge-worker
-# (bot; fixed password forge-worker). Tokens are random.
+# Users: admin (site admin and owner of org forge; fixed password adminadmin, same as the LLDAP admin)
+# and forge-worker (bot; fixed password forge-worker). The former forge-admin user is deleted when it
+# is present and owns no personal repository. Tokens are random.
 # Tokens (files under .runtime/secrets/):
-#   seed/gitea_admin_token         forge-admin, scope all (operator use)
+#   seed/gitea_admin_token         admin, scope all (operator use)
 #   agents/gitea_worker_token      forge-worker, repo + issue write (read by claude-api/opencode-api)
 #   seed/gitea_mcp_token           forge-worker, read-only scopes; also written to .env GITEA_MCP_ACCESS_TOKEN
 # shellcheck source=lib.sh
@@ -19,7 +20,8 @@ GITEA_STATUS=""
 GITEA_BODY=""
 GITEA_ORG="forge"
 GITEA_SAMPLE_REPO="hello-forge"
-GITEA_ADMIN_USER="forge-admin"
+GITEA_ADMIN_USER="admin"
+GITEA_LEGACY_ADMIN_USER="forge-admin"
 GITEA_WORKER_USER="forge-worker"
 AGENTS_SECRETS_DIR="${FORGE_RUNTIME_DIR}/secrets/agents"
 
@@ -69,7 +71,7 @@ gitea_ensure_token() { # user password_file token_name scopes out_file mode
   local user="$1" password_file="$2" name="$3" scopes="$4" out_file="$5" mode="$6" token
   if [ -s "$out_file" ]; then
     gitea_token "$out_file" GET /user
-    if [ "$GITEA_STATUS" = "200" ]; then seed_ok "token ${name} (${user})"; return 1; fi
+    if [ "$GITEA_STATUS" = "200" ] && [ "$(printf '%s' "$GITEA_BODY" | jq -r .login)" = "$user" ]; then seed_ok "token ${name} (${user})"; return 1; fi
   fi
   gitea_basic "$user" "$password_file" DELETE "/users/${user}/tokens/${name}"
   token="$(docker exec "$GITEA_CID" gitea admin user generate-access-token --username "$user" --token-name "$name" --scopes "$scopes" --raw 2>/dev/null | tr -d '\r\n')"
@@ -102,6 +104,36 @@ gitea_ensure_org_and_team() {
   fi
   gitea_token "$admin_token" PUT "/teams/${team_id}/members/${GITEA_WORKER_USER}"
   case "$GITEA_STATUS" in 204) seed_ok "${GITEA_WORKER_USER} is a member of team workers" ;; *) die "adding ${GITEA_WORKER_USER} to team workers failed (HTTP ${GITEA_STATUS})" ;; esac
+  gitea_ensure_org_owner "$GITEA_ADMIN_USER"
+}
+
+# Makes USER a member of the org's Owners team (idempotent; needs a site-admin token).
+gitea_ensure_org_owner() { # user
+  local admin_token owners_id
+  admin_token="$(seed_secret_path gitea_admin_token)"
+  gitea_token "$admin_token" GET "/orgs/${GITEA_ORG}/teams"
+  owners_id="$(printf '%s' "$GITEA_BODY" | jq -r '.[] | select(.name == "Owners") | .id' 2>/dev/null || true)"
+  [ -n "$owners_id" ] || die "org ${GITEA_ORG} has no Owners team"
+  gitea_token "$admin_token" GET "/teams/${owners_id}/members/${1}"
+  if [ "$GITEA_STATUS" = "200" ]; then seed_ok "${1} is an owner of org ${GITEA_ORG}"; return 0; fi
+  gitea_token "$admin_token" PUT "/teams/${owners_id}/members/${1}"
+  [ "$GITEA_STATUS" = "204" ] || die "adding ${1} to the Owners team of ${GITEA_ORG} failed (HTTP ${GITEA_STATUS})"
+  seed_made "${1} is now an owner of org ${GITEA_ORG}"
+}
+
+# Deletes the Gitea user that earlier seeds created as site admin. Refuses (dies) when it still owns
+# personal repositories, so no data is lost. Call only after the replacement admin is verified.
+gitea_ensure_legacy_admin_removed() {
+  local admin_token repo_count
+  admin_token="$(seed_secret_path gitea_admin_token)"
+  gitea_user_listed "$GITEA_LEGACY_ADMIN_USER" || { seed_ok "gitea user ${GITEA_LEGACY_ADMIN_USER} absent"; return 0; }
+  gitea_token "$admin_token" GET "/users/${GITEA_LEGACY_ADMIN_USER}/repos?limit=1"
+  [ "$GITEA_STATUS" = "200" ] || die "could not list repositories of ${GITEA_LEGACY_ADMIN_USER} (HTTP ${GITEA_STATUS})"
+  repo_count="$(printf '%s' "$GITEA_BODY" | jq 'length')"
+  [ "$repo_count" = "0" ] || die "gitea user ${GITEA_LEGACY_ADMIN_USER} owns personal repositories; move or delete them, then re-run"
+  docker exec "$GITEA_CID" gitea admin user delete --username "$GITEA_LEGACY_ADMIN_USER" >/dev/null 2>&1 \
+    || die "could not delete gitea user ${GITEA_LEGACY_ADMIN_USER}"
+  seed_made "gitea user ${GITEA_LEGACY_ADMIN_USER} removed"
 }
 
 gitea_put_file() { # path message content
@@ -157,12 +189,12 @@ seed_gitea() {
   GITEA_CID="$(seed_container gitea)"
   [ -n "$GITEA_CID" ] || die "gitea is not running"
 
-  seed_set_fixed_password forge_admin_password "$FORGE_ADMIN_LOGIN_PASSWORD"
+  seed_set_fixed_password gitea_admin_password "$LLDAP_ADMIN_FIXED_PASSWORD"
   seed_set_fixed_password forge_worker_password "$FORGE_WORKER_LOGIN_PASSWORD"
-  gitea_ensure_user "$GITEA_ADMIN_USER" forge-admin@forge.localhost "$(seed_secret_path forge_admin_password)" true
+  gitea_ensure_user "$GITEA_ADMIN_USER" admin@forge.localhost "$(seed_secret_path gitea_admin_password)" true
   gitea_ensure_user "$GITEA_WORKER_USER" forge-worker@forge.localhost "$(seed_secret_path forge_worker_password)" false
 
-  gitea_ensure_token "$GITEA_ADMIN_USER" "$(seed_secret_path forge_admin_password)" forge-admin-seed all \
+  gitea_ensure_token "$GITEA_ADMIN_USER" "$(seed_secret_path gitea_admin_password)" admin-seed all \
     "$(seed_secret_path gitea_admin_token)" 600 || true
   gitea_ensure_token "$GITEA_WORKER_USER" "$(seed_secret_path forge_worker_password)" forge-worker-seed \
     "write:repository,write:issue,read:organization,read:user" "${AGENTS_SECRETS_DIR}/gitea_worker_token" 644 && worker_changed=1
@@ -184,6 +216,9 @@ seed_gitea() {
   gitea_ensure_sample_repo
   seed_step "Actions runner"
   gitea_ensure_runner
+  seed_step "Legacy forge-admin cleanup"
+  gitea_ensure_legacy_admin_removed
+  rm -f "$(seed_secret_path forge_admin_password)"
 }
 
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then

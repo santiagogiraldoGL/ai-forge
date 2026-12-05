@@ -6,9 +6,9 @@
 # container (busybox wget) against 127.0.0.1:17170, so nothing is published or sent to a host.
 #
 # Seeded: user `authelia` (bind user, group lldap_strict_readonly), groups forge-admins and
-# forge-users, users forge-admin (forge-admins) and developer (forge-users). `admin` is LLDAP's
-# own administrator and is also a member of forge-admins so Authelia lets it into every route.
-# Logins are fixed (admin/adminadmin, forge-admin/forge-admin, developer/developer);
+# forge-users and user developer (forge-users). `admin` is LLDAP's own administrator and is also a
+# member of forge-admins so Authelia lets it into every route. The former `forge-admin` user is
+# removed when present. Logins are fixed (admin/adminadmin, developer/developer);
 # only the `authelia` bind password stays random.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -130,6 +130,17 @@ lldap_converge_admin_password() {
   LLDAP_TOKEN="$(lldap_login admin < "$file")" || die "cannot log in to LLDAP as admin"
 }
 
+# Deletes a user that earlier versions of the seed created. Only call it after the replacement works.
+lldap_ensure_user_removed() { # user
+  if lldap_user_exists "$1"; then
+    lldap_graphql 'mutation($id: String!) { deleteUser(userId: $id) { ok } }' \
+      "$(jq -nc --arg id "$1" '{id: $id}')" >/dev/null
+    seed_made "user ${1} removed"
+  else
+    seed_ok "user ${1} absent"
+  fi
+}
+
 seed_identity() {
   require_seed_tools
   seed_step "Identity (LLDAP, base DN ${LDAP_BASE_DN})"
@@ -142,16 +153,14 @@ seed_identity() {
   lldap_converge_admin_password
   seed_ok "logged in to LLDAP as admin"
 
-  seed_set_fixed_password forge_admin_password "$FORGE_ADMIN_LOGIN_PASSWORD"
   seed_set_fixed_password developer_password "$DEVELOPER_LOGIN_PASSWORD"
 
   lldap_ensure_group forge-admins
   lldap_ensure_group forge-users
   lldap_ensure_user authelia authelia@forge.localhost "Authelia bind user" "${IDENTITY_SECRETS_DIR}/authelia_ldap_bind_password"
   lldap_ensure_membership authelia lldap_strict_readonly
-  lldap_ensure_user forge-admin forge-admin@forge.localhost "Forge Admin" "$(seed_secret_path forge_admin_password)"
-  lldap_ensure_membership forge-admin forge-admins
   lldap_ensure_membership admin forge-admins
+  lldap_ensure_user_removed forge-admin
   lldap_ensure_user developer developer@forge.localhost "Developer" "$(seed_secret_path developer_password)"
   lldap_ensure_membership developer forge-users
   LLDAP_TOKEN=""

@@ -17,7 +17,7 @@ repo_root="$(cd "${here}/../../.." && pwd)"
 . "${repo_root}/scripts/seed/grafana.sh"
 . "${repo_root}/scripts/seed/knowledge.sh"
 
-expected_checks=33
+expected_checks=35
 ran=0
 failures=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -68,7 +68,7 @@ obsidian_fixed_login_applied() {
 summary_lists_fixed_logins() {
   local file="${FORGE_RUNTIME_DIR}/seed-summary.txt"
   grep -q "^LLDAP admin .* admin / ${LLDAP_ADMIN_FIXED_PASSWORD}\$" "$file"
-  grep -q "^Forge admin .* forge-admin / ${FORGE_ADMIN_LOGIN_PASSWORD}\$" "$file"
+  grep -q "^Gitea site admin .* admin / ${LLDAP_ADMIN_FIXED_PASSWORD}\$" "$file"
   grep -q "^Developer .* developer / ${DEVELOPER_LOGIN_PASSWORD}\$" "$file"
   grep -q "^Gitea bot user .* forge-worker / ${FORGE_WORKER_LOGIN_PASSWORD}\$" "$file"
   grep -q "^Grafana admin .* admin / ${GRAFANA_FIXED_ADMIN_PASSWORD}\$" "$file"
@@ -94,7 +94,7 @@ token_user() { # token_file -> login
   [ "$GITEA_STATUS" = "200" ]
   printf '%s' "$GITEA_BODY" | jq -r '.login + " " + (.is_admin | tostring)'
 }
-admin_token_is_admin()  { [ "$(token_user "$(seed_secret_path gitea_admin_token)")" = "forge-admin true" ]; }
+admin_token_is_admin()  { [ "$(token_user "$(seed_secret_path gitea_admin_token)")" = "admin true" ]; }
 worker_token_is_bot()   { [ "$(token_user "${FORGE_RUNTIME_DIR}/secrets/agents/gitea_worker_token")" = "forge-worker false" ]; }
 mcp_token_matches_env() { [ -s "$(seed_secret_path gitea_mcp_token)" ] && [ "$(env_value GITEA_MCP_ACCESS_TOKEN)" = "$(cat "$(seed_secret_path gitea_mcp_token)")" ] && [ "$(token_user "$(seed_secret_path gitea_mcp_token)")" = "forge-worker false" ]; }
 mcp_token_is_read_only() { # a write with the read-only token must be refused
@@ -105,6 +105,19 @@ org_and_repo_exist() {
   gitea_token "$(seed_secret_path gitea_admin_token)" GET /repos/forge/hello-forge/contents/README.md
   [ "$GITEA_STATUS" = "200" ]
 }
+admin_is_org_owner() {
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET /orgs/forge/members/admin
+  [ "$GITEA_STATUS" = "204" ]
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "/orgs/forge/teams"
+  owners_id="$(printf '%s' "$GITEA_BODY" | jq -r '.[] | select(.name == "Owners") | .id')"
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "/teams/${owners_id}/members/admin"
+  [ "$GITEA_STATUS" = "200" ]
+}
+legacy_ldap_user_absent() {
+  LLDAP_TOKEN="$(lldap_login admin < "${IDENTITY_SECRETS_DIR}/lldap_admin_password")"
+  ! lldap_user_exists forge-admin
+}
+legacy_gitea_user_absent() { ! gitea_user_listed forge-admin; }
 worker_can_read_repo() {
   gitea_token "${FORGE_RUNTIME_DIR}/secrets/agents/gitea_worker_token" GET /repos/forge/hello-forge
   [ "$GITEA_STATUS" = "200" ]
@@ -137,10 +150,8 @@ check "traefik container healthy" service_healthy traefik
 check "LDAP admin logs in with admin / adminadmin" ldap_fixed_login_works admin "$LLDAP_ADMIN_FIXED_PASSWORD"
 check "lldap_admin_password secret file equals the account password" ldap_login_works admin "${IDENTITY_SECRETS_DIR}/lldap_admin_password"
 check "LDAP bind user authelia can log in" ldap_login_works authelia "${IDENTITY_SECRETS_DIR}/authelia_ldap_bind_password"
-check "LDAP forge-admin logs in with forge-admin / forge-admin" ldap_fixed_login_works forge-admin "$FORGE_ADMIN_LOGIN_PASSWORD"
 check "LDAP developer logs in with developer / developer" ldap_fixed_login_works developer "$DEVELOPER_LOGIN_PASSWORD"
 check "authelia is in lldap_strict_readonly" in_group authelia lldap_strict_readonly
-check "forge-admin is in forge-admins" in_group forge-admin forge-admins
 check "admin is in forge-admins (full Authelia access)" in_group admin forge-admins
 check "developer is in forge-users" in_group developer forge-users
 check "auth.forge.localhost serves the Authelia portal (200)" traefik_status auth.forge.localhost /api/health 200
@@ -154,10 +165,13 @@ check "gitea worker token works and is a non-admin bot" worker_token_is_bot
 check "gitea MCP token equals .env value and is the read-only worker" mcp_token_matches_env
 check "gitea MCP token cannot write (read-only scopes)" mcp_token_is_read_only
 check "org forge and repo forge/hello-forge with README exist" org_and_repo_exist
+check "admin is an owner of org forge" admin_is_org_owner
+check "legacy LDAP user forge-admin is gone" legacy_ldap_user_absent
+check "legacy gitea user forge-admin is gone" legacy_gitea_user_absent
 check "worker can read forge/hello-forge via team membership" worker_can_read_repo
 check "gitea runner registered, online and idle" runner_idle
 check "dockhand has the ai-forge environment on the socket proxy" dockhand_environment
-check "gitea forge-admin basic auth works (forge-admin / forge-admin)" gitea_basic_login_works forge-admin "$FORGE_ADMIN_LOGIN_PASSWORD"
+check "gitea admin basic auth works (admin / adminadmin)" gitea_basic_login_works admin "$LLDAP_ADMIN_FIXED_PASSWORD"
 check "gitea forge-worker basic auth works (forge-worker / forge-worker)" gitea_basic_login_works forge-worker "$FORGE_WORKER_LOGIN_PASSWORD"
 check "grafana admin / admin authenticates against the API" grafana_fixed_login_works
 check "obsidian GUI container applied the fixed password (forge / forge)" obsidian_fixed_login_applied
