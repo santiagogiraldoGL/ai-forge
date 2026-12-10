@@ -6,7 +6,7 @@ Overlay: `infra/compose/compose.openchamber.yaml`. Route: `config/identity/traef
 
 [OpenChamber](https://github.com/openchamber/openchamber) (MIT) is a web UI for the OpenCode coding agent. The image `ghcr.io/openchamber/openchamber:2.9.1` bundles OpenCode (2.4.6 packages), so this module does not use `opencode-api` from the agents module; the two are independent. Automation keeps using `claude-api` (the headless Claude Code CLI); OpenChamber is for people.
 
-URL: `https://openchamber.forge.localhost:8443` (forge-admins only, then the UI's own password).
+URL: `https://openchamber.forge.localhost:8443`. By decision there is **no Authelia** in front of it: the UI's own password is the only gate. The generated password is random; for the local demo it can be set to anything by writing `.runtime/secrets/openchamber/ui_password` and restarting the container. Anyone who knows the password can run model-driven tools with the Claude login, so do not use a guessable one beyond a local machine.
 
 ## Claude login (plugin)
 
@@ -34,5 +34,5 @@ Verified in isolation (image 2.9.1, no Claude login): the server starts, `/api/c
 
 - `exec` network only, no Docker socket, no published ports, all capabilities dropped, `no-new-privileges`, memory/CPU/pids limits (`FORGE_OPENCHAMBER_MEMORY_LIMIT`, `FORGE_OPENCHAMBER_CPUS`).
 - Unlike the agent containers the root filesystem is writable (the image installs plugins and writes its home); persistence is limited to the bind mounts above.
-- Anyone who gets through Authelia and the UI password can run model-driven tools with the Claude login inside this container, which can reach the internet and the other `exec` services (Gitea). The credential is readable by that process by design.
+- Anyone who has the UI password (including other `exec` containers, which can reach it directly) can run model-driven tools with the Claude login inside this container, which can reach the internet and the other `exec` services (Gitea). The credential is readable by that process by design.
 - The image takes the UI password only from the environment and passes it on the server's command line, so it is visible to processes inside the container.

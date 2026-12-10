@@ -19,7 +19,7 @@ This contract enables W00-B/C/D to work concurrently with non-overlapping file o
 
 ## Host routing and TLS
 
-- Hostnames: `git.forge.localhost`, `auth.forge.localhost`, `agents.forge.localhost`, `vault.forge.localhost`, `grafana.forge.localhost`, `logs.forge.localhost`, `dockhand.forge.localhost`, `cms.forge.localhost` (published example site; file route `80-sites.yaml`), `openchamber.forge.localhost` (OpenCode web UI, forge-admins only; file route `90-openchamber.yaml`).
+- Hostnames: `git.forge.localhost`, `auth.forge.localhost`, `agents.forge.localhost`, `vault.forge.localhost`, `grafana.forge.localhost`, `logs.forge.localhost`, `dockhand.forge.localhost`, `cms.forge.localhost` (published example site; file route `80-sites.yaml`), `openchamber.forge.localhost` (OpenCode web UI, its own password and no Authelia; file route `90-openchamber.yaml`).
 - Local default ports from `.env.example`: `FORGE_HTTP_PORT=8080`, `FORGE_HTTPS_PORT=8443`.
 - Publish the edge proxy to `127.0.0.1` by default. Keep databases, worker APIs, MCP bridges and Docker management on internal networks or authenticated routes.
 - Integration wave owns local certificate trust and protected routes; never hardcode public certificates or credentials.

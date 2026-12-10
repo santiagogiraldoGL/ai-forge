@@ -1,5 +1,5 @@
 # OpenChamber module: web UI for OpenCode (the image bundles OpenCode) at
-# https://openchamber.forge.localhost:${FORGE_HTTPS_PORT:-8443}, forge-admins only (Authelia).
+# https://openchamber.forge.localhost:${FORGE_HTTPS_PORT:-8443}, gated by its own UI password only (no Authelia).
 # On `exec` ONLY, like the other agent containers: no Docker socket, no published ports, no route to
 # Postgres. Traefik is on exec too (config/identity/traefik/dynamic/90-openchamber.yaml).
 # The UI password is a Docker secret read by the wrapper entrypoint; the Claude login (plugin
