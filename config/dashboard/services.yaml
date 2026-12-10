@@ -21,6 +21,16 @@
         description: Git hosting, issues and pull requests. Login admin / adminadmin
         siteMonitor: http://gitea:3000/api/healthz
 
+- Sites:
+    - CMS example site:
+        icon: mdi-web
+        href: https://cms.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}
+        description: Hugo site published by the forge pipeline (Gitea push, Dockhand, Traefik)
+    - CMS editor:
+        icon: mdi-pencil-box-outline
+        href: https://cms.forge.localhost:{{HOMEPAGE_VAR_HTTPS_PORT}}/admin/
+        description: Decap CMS; sign in with Gitea (admin / adminadmin). Each save opens a pull request
+
 - Agents:
     - Agents API:
         icon: mdi-robot-outline
