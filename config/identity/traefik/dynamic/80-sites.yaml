@@ -1,0 +1,27 @@
+# Sites published by the forge SDLC. The CMS example (cms.forge.localhost) is served by the cms-site
+# container that Dockhand deploys from forge/cms-example (deploy/compose.yaml); it joins the edge
+# network, so Traefik reaches it by container name. Traefik does not read Docker labels (file provider
+# only), so every published site needs a route here.
+# The site is public read (it is a published website); the CMS editor under /admin/ sits behind
+# Authelia like the other operator UIs. Nothing here exposes Dockhand: pushes reach it directly from
+# Gitea over the internal network.
+http:
+  routers:
+    cms:
+      rule: 'Host(`cms.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [security-headers]
+      service: cms
+      tls: {}
+    cms-admin:
+      rule: 'Host(`cms.forge.localhost`) && PathPrefix(`/admin`)'
+      entryPoints: [websecure]
+      # Longer rule wins over the plain host router.
+      middlewares: [authelia, security-headers]
+      service: cms
+      tls: {}
+  services:
+    cms:
+      loadBalancer:
+        servers:
+          - url: 'http://cms-site:80'

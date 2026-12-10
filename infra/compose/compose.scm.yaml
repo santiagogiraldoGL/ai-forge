@@ -65,6 +65,11 @@ services:
       GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
       GITEA__actions__ENABLED: "true"
       GITEA__webhook__ALLOWED_HOST_LIST: "private"
+      # Decap CMS runs at cms.forge.localhost and calls this API from the browser (cross-origin).
+      # Only that origin is allowed; credentials are not allowed, Decap authenticates with an OAuth bearer token.
+      GITEA__cors__ENABLED: "true"
+      GITEA__cors__ALLOW_DOMAIN: https://cms.forge.localhost:${FORGE_HTTPS_PORT:-8443}
+      GITEA__cors__ALLOW_CREDENTIALS: "false"
       GITEA__other__SHOW_FOOTER_VERSION: "false"
     secrets:
       - gitea_db_password

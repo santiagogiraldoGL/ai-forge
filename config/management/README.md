@@ -17,6 +17,7 @@ Route: `dockhand.forge.localhost` through the identity module's Traefik (labels 
 - The proxy defaults to **read-only**: `POST=0`, so only `GET`/`HEAD` are forwarded. Granted reads: containers (incl. logs), images, networks, volumes, info, system, events, version, ping. Always denied: `AUTH`, `SECRETS`, `EXEC`, `BUILD`, `COMMIT`, `CONFIGS`, `PLUGINS`, swarm APIs.
 - The proxy sits on a private `internal: true` network, `ai-forge-docker-api`, shared with Dockhand only. Agents/runners on `app`/`exec` cannot resolve or reach it, which satisfies the contract rule that agents cannot reach the Docker host API.
 - Deviation from the overlay convention: that network is declared in this overlay (not Terraform-managed) because the three external networks would otherwise let agents on `app`/`exec` reach the proxy. Lead may move it into Terraform later.
+- With the CMS example seeded (default), the proxy runs with write access so Dockhand can deploy the `cms-example` stack from `forge/cms-example`. `BUILD` and `EXEC` stay `0` (the stack uses prebuilt images). The proxy network is unchanged, so agents and runners still cannot reach it; Dockhand itself stays behind Authelia (forge-admins). Pushes to the repository reach Dockhand's stack webhook directly from Gitea over the internal network, signed with a per-stack secret, and Traefik exposes no Dockhand route for them.
 - Enabling operations is an explicit opt-in in `.env` (see variables). Note that `POST=1` allows creating containers, which is effectively host-level power; only enable it for an operator session and revert. Stack deployment from Dockhand needs `POST=1` plus more API groups than the default grants.
 
 ## First-run setup (automated)
@@ -36,6 +37,8 @@ Manual equivalent:
 | `DOCKHAND_ENCRYPTION_KEY` | yes | none (compose fails with "set in .env") | Base64 AES-256 key for Dockhand credential encryption. Generate with `openssl rand -base64 32`. Keep it with backups; losing it makes stored credentials unreadable. |
 | `FORGE_DOCKER_SOCKET_PATH` | no | `/var/run/docker.sock` | Host socket path (only the proxy mounts it). |
 | `DOCKHAND_PROXY_POST` | no | `0` | `1` allows write API calls through the proxy. |
+| `DOCKHAND_PROXY_DELETE` | no | `0` | `1` allows `DELETE` calls (removing containers, networks, volumes), which a stack redeploy needs. |
+| `FORGE_ENABLE_CD` | no | enabled | The CMS example seed (`scripts/seed/cms.sh`) sets `DOCKHAND_PROXY_POST`, `_DELETE` and `_ALLOW_*` to `1` so Dockhand can deploy the `cms-example` stack. Set `FORGE_ENABLE_CD=0` in `.env` to seed the repo and backlog without that wiring; then reset the proxy variables to `0` and recreate `docker-socket-proxy` to revoke it. |
 | `DOCKHAND_PROXY_ALLOW_START` / `_ALLOW_STOP` / `_ALLOW_RESTARTS` | no | `0` | Finer-grained start/stop/restart control. They take effect when `POST=0` as documented by the proxy project (they are the narrower alternative to `POST=1`). |
 
 ## Licensing review (Dockhand)

@@ -3,7 +3,8 @@
 # Exception documented in config/management/README.md: the private `docker-api` network below is
 # internal-only and exists so agents on `app`/`exec` can never reach the Docker API proxy.
 # Variables (see config/management/README.md): DOCKHAND_ENCRYPTION_KEY (required) and optional
-# FORGE_DOCKER_SOCKET_PATH, DOCKHAND_PROXY_POST, DOCKHAND_PROXY_ALLOW_START/STOP/RESTARTS.
+# FORGE_DOCKER_SOCKET_PATH, DOCKHAND_PROXY_POST, DOCKHAND_PROXY_DELETE, DOCKHAND_PROXY_ALLOW_START/STOP/RESTARTS.
+# The CMS example deploy (scripts/seed/cms.sh) turns POST, DELETE and ALLOW_* on; see config/management/README.md.
 
 services:
   # The ONLY container in the stack that mounts the host Docker socket (read-only bind mount),
@@ -25,6 +26,8 @@ services:
       VOLUMES: "1"
       # Write access is off by default (only GET/HEAD allowed). Opt in via .env for operations.
       POST: ${DOCKHAND_PROXY_POST:-0}
+      # Removing containers/volumes/networks (a stack redeploy replaces them). Off by default.
+      DELETE: ${DOCKHAND_PROXY_DELETE:-0}
       ALLOW_START: ${DOCKHAND_PROXY_ALLOW_START:-0}
       ALLOW_STOP: ${DOCKHAND_PROXY_ALLOW_STOP:-0}
       ALLOW_RESTARTS: ${DOCKHAND_PROXY_ALLOW_RESTARTS:-0}
