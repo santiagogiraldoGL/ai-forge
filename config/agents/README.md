@@ -51,12 +51,14 @@ tests/smoke/agents/agents-health.sh && tests/smoke/agents/isolation.sh
 `claude-api` accepts either the `anthropic_api_key` secret or an OAuth login done inside the container. The container is Linux, so it cannot reuse the host's login (on macOS Claude Code keeps it in the Keychain, not in `~/.claude*`); the host profile directory is deliberately **not** mounted, because it also holds session history, project memory, hooks and plugins that agent runs must not see. Log in once instead:
 
 ```bash
-docker exec -it ai-forge-claude-api-1 claude auth login    # open the printed URL in a browser, paste the code back
-docker exec ai-forge-claude-api-1 claude auth status
-curl -ks https://agents.forge.localhost:8443/healthz        # llm_configured: true, no restart needed
+just login            # claude auth login in the container: open the printed URL, paste the code back
+just login status     # sign-in state plus the API's llm_configured (no restart needed after login)
+just login logout     # sign out
 ```
 
-- The login lands in `.runtime/agents/claude-auth/` (bind-mounted at `/home/agent/.claude`, git-ignored, created by `generate-secrets.sh`), so it survives restarts. Revoke with `docker exec -it ai-forge-claude-api-1 claude auth logout` or by emptying that directory.
+`just login` needs a real terminal and a running `claude-api` that has the login mount (run `just up` first; it tells you if not). Inside Claude Code, type `! just login`. It wraps `docker exec -it <claude-api> claude auth login` (`scripts/login.sh`).
+
+- The login lands in `.runtime/agents/claude-auth/` (bind-mounted at `/home/agent/.claude`, git-ignored, created by `generate-secrets.sh`), so it survives restarts. Revoke with `just login logout` or by emptying that directory.
 - `llm_configured` and the 503 check look for `.credentials.json` on every call; the file's content is never read or logged. An API key, when set, still takes precedence.
 - The credential is readable by the agent process by design (same limit as the API key, see below). Use an account whose terms allow automated, headless use; a long-lived API key under your own control is the stricter alternative.
 - Anything placed in that directory becomes user-level Claude settings (`--setting-sources user`), so keep it for the login only.
