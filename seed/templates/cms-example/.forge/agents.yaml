@@ -1,0 +1,37 @@
+# How @forge-worker mentions are interpreted for this repository.
+# A mention is a signal to the dispatcher, not permission to run arbitrary code (AGENTS.md):
+# the dispatcher acts only when every rule below holds. The dispatcher itself is future work
+# (docs/contracts/forge-events.md); this file is the contract it will read.
+version: 1
+
+mentions:
+  handle: "@forge-worker"
+  # The issue or pull request must carry this label before a mention is acted on.
+  required_label: agent-ready
+  # Only members of these Gitea orgs may trigger an agent run.
+  allowed_actors:
+    orgs: [forge]
+  # Role requested by keyword in the mention comment. The first line wins; implementer is the default.
+  roles:
+    implementer:
+      keywords: ["implement", "pick this up", "fix"]
+      opens: pull_request
+      branch_prefix: "work/"
+    reviewer:
+      keywords: ["review"]
+      opens: review_comment
+  # Mentions in these places are ignored (prompt-injection surface).
+  ignore:
+    - closed_issues
+    - comments_by_bots
+    - edited_comments
+
+limits:
+  max_turns: 30
+  max_runs_per_issue: 3
+
+# Paths an agent run must never modify; changes here need a human pull request.
+protected_paths:
+  - .forge/**
+  - .gitea/workflows/**
+  - deploy/**

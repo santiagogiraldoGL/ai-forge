@@ -1,0 +1,39 @@
+# Decap CMS against the local Gitea. The seed (scripts/seed/cms.sh) replaces the two placeholders:
+# the HTTPS port of the stack and the client id of the Gitea OAuth2 application "decap-cms-example"
+# (public client, PKCE, redirect https://cms.forge.localhost:<port>/admin/).
+backend:
+  name: gitea
+  repo: forge/cms-example
+  branch: main
+  app_id: __DECAP_OAUTH_CLIENT_ID__
+  base_url: https://git.forge.localhost:__FORGE_HTTPS_PORT__
+  api_root: https://git.forge.localhost:__FORGE_HTTPS_PORT__/api/v1
+
+# Each save opens a pull request, so CI runs before anything reaches main.
+publish_mode: editorial_workflow
+
+media_folder: static/images
+public_folder: /images
+
+collections:
+  - name: posts
+    label: Posts
+    folder: content/posts
+    create: true
+    extension: md
+    slug: "{{slug}}"
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Date, name: date, widget: datetime, date_format: "YYYY-MM-DD", time_format: false }
+      - { label: Description, name: description, widget: string }
+      - { label: Body, name: body, widget: markdown }
+  - name: pages
+    label: Pages
+    files:
+      - label: About
+        name: about
+        file: content/about.md
+        fields:
+          - { label: Title, name: title, widget: string }
+          - { label: Description, name: description, widget: string }
+          - { label: Body, name: body, widget: markdown }

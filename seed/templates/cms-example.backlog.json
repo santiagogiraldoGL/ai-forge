@@ -1,0 +1,92 @@
+{
+  "milestones": [
+    { "title": "M1 - Launch site", "description": "A published site with navigation, content and a green pipeline." },
+    { "title": "M2 - Editorial workflow", "description": "Editors publish through the CMS and pull requests." }
+  ],
+  "issues": [
+    {
+      "title": "Add an RSS feed for posts",
+      "milestone": "M1 - Launch site",
+      "labels": ["type/feature", "priority/medium", "status/ready", "agent-ready"],
+      "agent": true,
+      "body": "## Goal\n\nReaders can subscribe to new posts.\n\n## Acceptance criteria\n\n- [ ] `/index.xml` lists the latest posts with title, date and link\n- [ ] The page head advertises the feed\n- [ ] `hugo --minify` builds without warnings"
+    },
+    {
+      "title": "Add a contact page",
+      "milestone": "M1 - Launch site",
+      "labels": ["type/content", "priority/low", "status/ready", "agent-ready"],
+      "agent": true,
+      "body": "## Goal\n\nVisitors know how to reach the team.\n\n## Acceptance criteria\n\n- [ ] `content/contact.md` exists with a title and description\n- [ ] The navigation links to `/contact/`\n- [ ] The page is editable in the CMS Pages collection"
+    },
+    {
+      "title": "Show the current section in the navigation",
+      "milestone": "M1 - Launch site",
+      "labels": ["type/feature", "priority/low", "status/ready", "agent-ready"],
+      "agent": true,
+      "body": "## Goal\n\nThe navigation shows where the reader is.\n\n## Acceptance criteria\n\n- [ ] The link of the current section has `aria-current=\"page\"`\n- [ ] The active link is visually distinct in `static/css/site.css`"
+    },
+    {
+      "title": "Validate content front matter in CI",
+      "milestone": "M1 - Launch site",
+      "labels": ["type/chore", "priority/high", "status/ready"],
+      "agent": false,
+      "body": "## Goal\n\nBroken content is caught before it is merged.\n\n## Acceptance criteria\n\n- [ ] `scripts/check-content.sh` fails when a post lacks a title, a date or a description\n- [ ] The CI workflow runs it on every pull request\n- [ ] A post with missing front matter fails the check, and a valid post passes"
+    },
+    {
+      "title": "Home page shows an empty list when there are no posts",
+      "milestone": "M1 - Launch site",
+      "labels": ["type/bug", "priority/high", "status/ready"],
+      "agent": false,
+      "body": "## What happens\n\nWith no published posts the home page still renders the heading \"Latest posts\" above an empty list.\n\n## What should happen\n\nThe section appears only when there is at least one post.\n\n## Acceptance criteria\n\n- [ ] A build with no posts renders no \"Latest posts\" heading\n- [ ] The check that proves it fails without the fix"
+    },
+    {
+      "title": "Document the local preview in the README",
+      "milestone": "M1 - Launch site",
+      "labels": ["type/chore", "priority/low"],
+      "agent": false,
+      "body": "## Goal\n\nA new contributor can preview the site in minutes.\n\n## Acceptance criteria\n\n- [ ] The README explains `hugo server` and the Hugo version CI uses\n- [ ] The README lists the pipeline: issue, pull request, CI, deploy"
+    },
+    {
+      "title": "Verify the Decap editorial workflow end to end",
+      "milestone": "M2 - Editorial workflow",
+      "labels": ["type/feature", "priority/high", "status/ready"],
+      "agent": false,
+      "body": "## Goal\n\nAn editor logs in at `/admin/`, saves an entry, and a pull request appears in Gitea.\n\n## Acceptance criteria\n\n- [ ] Login through the Gitea OAuth application works over the local HTTPS host\n- [ ] Saving an entry opens a pull request that CI checks\n- [ ] Merging the pull request publishes the change to the live site\n- [ ] Findings are recorded in the README"
+    },
+    {
+      "title": "Add an image widget and media folder to the CMS",
+      "milestone": "M2 - Editorial workflow",
+      "labels": ["type/feature", "priority/medium", "agent-ready"],
+      "agent": true,
+      "body": "## Goal\n\nEditors can attach an image to a post.\n\n## Acceptance criteria\n\n- [ ] Posts have an optional `image` field in `static/admin/config.yml`\n- [ ] Layouts render the image with alt text when present\n- [ ] Posts without an image still build"
+    },
+    {
+      "title": "Add tags to posts",
+      "milestone": "M2 - Editorial workflow",
+      "labels": ["type/feature", "priority/medium"],
+      "agent": false,
+      "body": "## Goal\n\nReaders can find posts by topic.\n\n## Acceptance criteria\n\n- [ ] Posts accept a `tags` list in front matter and in the CMS\n- [ ] A tag page lists its posts\n- [ ] The taxonomy kinds disabled in `hugo.toml` are enabled for tags only"
+    },
+    {
+      "title": "Check links in CI",
+      "milestone": "M2 - Editorial workflow",
+      "labels": ["type/chore", "priority/medium"],
+      "agent": false,
+      "body": "## Goal\n\nBroken internal links are caught before merge.\n\n## Acceptance criteria\n\n- [ ] CI fails when a built page links to a missing internal page\n- [ ] External links are not checked, so CI stays offline-safe"
+    },
+    {
+      "title": "Show the build time next to the deployed commit",
+      "milestone": "M2 - Editorial workflow",
+      "labels": ["type/feature", "priority/low"],
+      "agent": false,
+      "body": "## Goal\n\nReaders and the pipeline can tell when the live site was built.\n\n## Acceptance criteria\n\n- [ ] The page head carries a `forge-built-at` meta tag in UTC\n- [ ] The footer shows the commit and the build date"
+    },
+    {
+      "title": "Redeploy the site when only content changes",
+      "milestone": "M2 - Editorial workflow",
+      "labels": ["type/bug", "priority/medium"],
+      "agent": false,
+      "body": "## What happens\n\nA redeploy with an unchanged commit is skipped.\n\n## What should happen\n\nThe deploy workflow reports a skipped deploy as a success and says why.\n\n## Acceptance criteria\n\n- [ ] The workflow log states whether the redeploy ran or was skipped\n- [ ] A skipped redeploy does not fail the workflow"
+    }
+  ]
+}
