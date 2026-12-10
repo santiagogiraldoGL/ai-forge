@@ -17,7 +17,7 @@ repo_root="$(cd "${here}/../../.." && pwd)"
 . "${repo_root}/scripts/seed/grafana.sh"
 . "${repo_root}/scripts/seed/knowledge.sh"
 
-expected_checks=36
+expected_checks=43
 ran=0
 failures=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -135,6 +135,47 @@ dockhand_environment() {
   DOCKHAND_CID="$(seed_container dockhand)"; [ -n "$DOCKHAND_CID" ]
   docker exec "$DOCKHAND_CID" curl -fsS -m 20 http://127.0.0.1:3000/api/environments | jq -e 'map(select(.name == "ai-forge" and .host == "docker-socket-proxy")) | length == 1'
 }
+CMS_REPO_API="/repos/forge/cms-example"
+cms_file() { # path -> decoded file content from main
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "${CMS_REPO_API}/contents/$1?ref=main"
+  [ "$GITEA_STATUS" = "200" ]
+  printf '%s' "$GITEA_BODY" | jq -r .content | base64 -d
+}
+cms_repo_has_site_files() {
+  cms_file hugo.toml | grep -q .
+  cms_file .forge/agents.yaml | grep -q '@forge-worker'
+  cms_file deploy/compose.yaml | grep -q 'cms-site'
+}
+cms_decap_config_rendered() { # no template placeholder left, and a real OAuth client id is present
+  local config; config="$(cms_file static/admin/config.yml)"
+  ! printf '%s' "$config" | grep -q '__[A-Z_]*__'
+  printf '%s' "$config" | grep -Eq 'app_id: [0-9a-f-]{36}'
+}
+cms_labels_exist() {
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "${CMS_REPO_API}/labels?limit=100"
+  [ "$GITEA_STATUS" = "200" ]
+  printf '%s' "$GITEA_BODY" | jq -e '[.[].name] as $names | all(["agent-ready","type/feature","type/bug","type/content","type/chore","priority/high","priority/medium","priority/low","status/ready","status/in-progress","status/review"][]; . as $wanted | $names | index($wanted) != null)'
+}
+cms_milestones_exist() {
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "${CMS_REPO_API}/milestones?state=all"
+  [ "$GITEA_STATUS" = "200" ]
+  printf '%s' "$GITEA_BODY" | jq -e 'length >= 2'
+}
+cms_backlog_seeded() {
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "${CMS_REPO_API}/issues?state=open&type=issues&limit=50"
+  [ "$GITEA_STATUS" = "200" ]
+  printf '%s' "$GITEA_BODY" | jq -e 'length >= 10'
+}
+cms_agent_issue_mentions_worker() { # an agent-ready issue, assigned to forge-worker, that mentions it
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "${CMS_REPO_API}/issues?state=open&type=issues&labels=agent-ready&limit=50"
+  [ "$GITEA_STATUS" = "200" ]
+  printf '%s' "$GITEA_BODY" | jq -e 'map(select((.body | contains("@forge-worker")) and ([.assignees[]?.login] | index("forge-worker") != null))) | length >= 3'
+}
+cms_mention_webhook_inactive() { # wired for the future dispatcher, switched off until it exists
+  gitea_token "$(seed_secret_path gitea_admin_token)" GET "${CMS_REPO_API}/hooks"
+  [ "$GITEA_STATUS" = "200" ]
+  printf '%s' "$GITEA_BODY" | jq -e 'map(select(.config.url == "http://forge-dispatcher:8080/hooks/gitea" and .active == false and (.events | index("issue_comment") != null))) | length == 1'
+}
 grafana_ready() { seed_grafana; }
 summary_file_private() {
   local file="${FORGE_RUNTIME_DIR}/seed-summary.txt"
@@ -184,6 +225,13 @@ check "grafana admin login, Loki datasource and dashboards healthy" grafana_read
 check "agents containers mounted a non-empty worker token" agents_have_worker_token
 check "seed-summary.txt is mode 600 and complete" summary_file_private
 check "seed-summary.txt lists the fixed username / password pairs" summary_lists_fixed_logins
+check "forge/cms-example has the Hugo site, agent config and deploy stack" cms_repo_has_site_files
+check "forge/cms-example Decap config is rendered with a real OAuth client id" cms_decap_config_rendered
+check "forge/cms-example has the type, priority, status and agent-ready labels" cms_labels_exist
+check "forge/cms-example has two milestones" cms_milestones_exist
+check "forge/cms-example backlog has at least 10 open issues" cms_backlog_seeded
+check "forge/cms-example has agent-ready issues assigned to and mentioning forge-worker" cms_agent_issue_mentions_worker
+check "forge/cms-example mention webhook targets the dispatcher and is inactive" cms_mention_webhook_inactive
 
 if [ "$ran" -lt "$expected_checks" ]; then
   echo "FAIL  only ${ran} checks ran, expected at least ${expected_checks}" >&2
