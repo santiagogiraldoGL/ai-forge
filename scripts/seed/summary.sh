@@ -25,6 +25,7 @@ Dozzle (logs)     https://logs.forge.localhost:${port}   (Authelia, forge-admins
 Dockhand          https://dockhand.forge.localhost:${port}   (Authelia, forge-admins)
 Obsidian vault    https://vault.forge.localhost:${port}   (Authelia, forge-admins; no separate login)
 Agents API        https://agents.forge.localhost:${port}   (claude-api: /v1/runs with bearer token, /healthz)
+CMS example site  https://cms.forge.localhost:${port}   (published by the forge pipeline; /admin/ is the Decap CMS, behind Authelia)
 EOF
 }
 
@@ -60,6 +61,7 @@ seed_write_summary() {
       echo "opencode-api basic auth (internal, exec network)      forge / $(summary_value "${agents}/opencode_server_password")"
       echo
       echo "Sample repo    https://git.forge.localhost:${FORGE_HTTPS_PORT}/forge/hello-forge"
+      echo "CMS repo       https://git.forge.localhost:${FORGE_HTTPS_PORT}/forge/cms-example   (backlog in its issues; see config/cms/README.md)"
       echo
       echo "## Agents"
       if [ -s "${agents}/anthropic_api_key" ]; then

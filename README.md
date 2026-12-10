@@ -50,6 +50,10 @@ Weak credentials are intentional: this is a throwaway local exercise stack and e
 
   Firefox: the same command also covers Firefox when its profile is found. Undo with `mkcert -uninstall`. Details and verification: [`config/identity/README.md`](config/identity/README.md#trusted-https-bravemacos).
 
+## CMS example SDLC
+
+`just workshop` also seeds `forge/cms-example`: a Hugo + Decap CMS site with a 12-issue backlog (some handed to `@forge-worker`), a Gitea Actions CI workflow, and a pipeline that publishes the site locally at `https://cms.forge.localhost:8443` through Dockhand and Traefik. The deploy wiring widens the Docker socket proxy for Dockhand; set `FORGE_ENABLE_CD=0` to skip it. Walkthrough, boundaries and unverified notes: [`config/cms/README.md`](config/cms/README.md).
+
 ## Structure
 
 - `AGENTS.md`: lead/subagent working agreement and quality bar.
