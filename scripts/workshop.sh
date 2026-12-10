@@ -16,7 +16,7 @@ set -uo pipefail
 # Leave these empty to be prompted (values already in .env are reused without asking).
 FORGE_DATA_DIR="${FORGE_DATA_DIR:-}"                 # prompted if empty; default suggestion ~/ai-forge-data
 GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-}" # default `admin` (weak on purpose, 127.0.0.1 only)
-DOCKHAND_ENCRYPTION_KEY="${DOCKHAND_ENCRYPTION_KEY:-}" # leave empty to auto-generate (openssl rand -hex 32)
+DOCKHAND_ENCRYPTION_KEY="${DOCKHAND_ENCRYPTION_KEY:-}" # leave empty to auto-generate (openssl rand -base64 32: Dockhand needs base64 of 32 bytes)
 
 # Extra variables the agents/SCM/identity modules asked for. Add NAME=value lines here.
 # Check each module's "Required environment variables" section:
@@ -121,7 +121,7 @@ git pull --ff-only origin main || die "git pull failed (local changes on main?).
 
 step "1. Write required variables into .env (mode 600; .env.example untouched)"
 [[ -f .env ]] || { just init || die "just init failed"; }
-[[ -n "$DOCKHAND_ENCRYPTION_KEY" ]] || DOCKHAND_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+[[ -n "$DOCKHAND_ENCRYPTION_KEY" ]] || DOCKHAND_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 set_env() { # set_env NAME VALUE : replace or append NAME in .env without echoing the value
   local name="$1" value="$2" tmp
   tmp="$(mktemp "$ROOT/.runtime/envtmp.XXXXXX")"
