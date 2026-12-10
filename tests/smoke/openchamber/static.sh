@@ -63,14 +63,16 @@ process.exit(plugins.length === 1 && /^opencode-claude-auth@[0-9]+\.[0-9]+\.[0-9
 else fail "config/openchamber/opencode.json must list only opencode-claude-auth@<exact version> under plugins"; fi
 
 route="$repo_root/config/identity/traefik/dynamic/90-openchamber.yaml"
-if [ -f "$route" ] && grep -q 'Host(`openchamber.forge.localhost`)' "$route" && grep -q 'authelia' "$route" && grep -q 'http://openchamber:3000' "$route"; then
-  pass "Traefik routes openchamber.forge.localhost to openchamber:3000 behind Authelia"
-else fail "90-openchamber.yaml must route Host(openchamber.forge.localhost) to http://openchamber:3000 with the authelia middleware"; fi
+# Decision: OpenChamber is protected by its own UI password only; Authelia is not in front of it.
+if [ -f "$route" ] && grep -q 'Host(`openchamber.forge.localhost`)' "$route" && grep -q 'http://openchamber:3000' "$route" \
+  && grep -q 'security-headers' "$route" && ! grep -v '^ *#' "$route" | grep -q 'authelia'; then
+  pass "Traefik routes openchamber.forge.localhost to openchamber:3000 without Authelia (the UI password is the gate)"
+else fail "90-openchamber.yaml must route Host(openchamber.forge.localhost) to http://openchamber:3000 with security-headers and no authelia middleware"; fi
 
 authelia="$repo_root/config/identity/authelia/configuration.yml"
-if [ "$(grep -c "openchamber.forge.localhost" "$authelia")" -ge 2 ]; then
-  pass "Authelia restricts openchamber.forge.localhost to forge-admins (allow rule and deny rule)"
-else fail "openchamber.forge.localhost must appear in both the forge-admins allow rule and the deny rule in Authelia"; fi
+if ! grep -q "openchamber" "$authelia"; then
+  pass "Authelia has no rule for openchamber.forge.localhost"
+else fail "openchamber must not be listed in the Authelia access rules"; fi
 
 [ -s "$repo_root/config/openchamber/README.md" ] && pass "config/openchamber/README.md exists" || fail "config/openchamber/README.md is missing"
 

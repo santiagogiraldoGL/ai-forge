@@ -33,19 +33,17 @@ access_control:
   rules:
     - domain: 'auth.forge.localhost'
       policy: 'bypass'
-    # Operator tools (Dozzle, Dockhand, Obsidian vault, OpenChamber): forge-admins only.
+    # Operator tools (Dozzle, Dockhand, Obsidian vault): forge-admins only.
     - domain:
         - 'logs.forge.localhost'
         - 'dockhand.forge.localhost'
         - 'vault.forge.localhost'
-        - 'openchamber.forge.localhost'
       subject: 'group:forge-admins'
       policy: 'one_factor'
     - domain:
         - 'logs.forge.localhost'
         - 'dockhand.forge.localhost'
         - 'vault.forge.localhost'
-        - 'openchamber.forge.localhost'
       policy: 'deny'
     # '*.forge.localhost' does not match the apex host, which serves the dashboard.
     - domain:
