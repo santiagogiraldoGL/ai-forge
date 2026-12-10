@@ -1,0 +1,43 @@
+# Build check for every change. Runs on the host-mode runner (label forge-host): Alpine busybox with
+# git, wget and tar, no node and no Docker. So: no `uses:` actions, plain shell only, and the repo is
+# cloned over the internal URL http://gitea:3000 (the public git.forge.localhost does not resolve
+# from the runner network). Values from the event go through env:, never into the script text.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+jobs:
+  build:
+    runs-on: forge-host
+    env:
+      GITEA_TOKEN: ${{ gitea.token }}
+      REPOSITORY: ${{ gitea.repository }}
+      COMMIT_SHA: ${{ gitea.event.pull_request.head.sha || gitea.sha }}
+    steps:
+      - name: Check out the commit
+        run: |
+          rm -rf src
+          git -c http.extraHeader="Authorization: token ${GITEA_TOKEN}" clone --quiet "http://gitea:3000/${REPOSITORY}.git" src
+          git -C src checkout --quiet "${COMMIT_SHA}"
+
+      - name: Install the pinned Hugo
+        run: |
+          hugo_dir="$(sh src/scripts/install-hugo.sh)"
+          echo "${hugo_dir}" > .hugo-dir
+          "${hugo_dir}/hugo" version
+
+      - name: Reject unrendered template placeholders
+        run: |
+          if grep -rEn '__[A-Z_]+__' src/hugo.toml src/static/admin; then
+            echo "template placeholders left in the site configuration" >&2
+            exit 1
+          fi
+
+      - name: Build the site
+        run: |
+          "$(cat .hugo-dir)/hugo" --source src --destination "${PWD}/public" --minify --panicOnWarning
+          test -s public/index.html
