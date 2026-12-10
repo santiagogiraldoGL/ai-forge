@@ -192,13 +192,22 @@ async function executeRun(run, policy) {
   }
 }
 
+// Model access is either an API key (secret file) or an OAuth login done inside the container with
+// `claude auth login`, which writes $HOME/.claude/.credentials.json. The login happens while the
+// server runs, so the file is checked on every call instead of once at start. Only its existence is
+// checked here; its content is never read or logged.
+function modelConfigured() {
+  if (process.env.ANTHROPIC_API_KEY) return true;
+  return Boolean(process.env.HOME) && existsSync(path.join(process.env.HOME, '.claude', '.credentials.json'));
+}
+
 async function handleRun(request, response, policy) {
   const presented = (request.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!tokenMatches(presented)) {
     log('auth_failed');
     return sendJson(response, 401, { error: 'unauthorized' });
   }
-  if (!process.env.ANTHROPIC_API_KEY) return sendJson(response, 503, { error: 'model credentials are not configured' });
+  if (!modelConfigured()) return sendJson(response, 503, { error: 'model credentials are not configured' });
   let run;
   try {
     run = validateRunRequest(await readJsonBody(request), policy);
@@ -229,7 +238,7 @@ export function createApiServer(policy) {
     if (request.method === 'GET' && pathname === '/healthz') {
       return sendJson(response, 200, {
         status: 'ok', active_runs: activeRuns, max_concurrent_runs: config.maxConcurrentRuns,
-        llm_configured: Boolean(process.env.ANTHROPIC_API_KEY),
+        llm_configured: modelConfigured(),
       });
     }
     if (request.method === 'POST' && pathname === '/v1/runs') {
