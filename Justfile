@@ -40,7 +40,7 @@ test:
 logs *services:
     scripts/logs.sh "$@"
 
-# Sign the claude-api agents in with an OAuth account instead of an API key (also: status, logout)
+# Sign the claude-api agents in with an OAuth account instead of an API key (also: status, logout, openchamber)
 login *args:
     scripts/login.sh "$@"
 
