@@ -6,7 +6,7 @@ Overlay: `infra/compose/compose.openchamber.yaml`. Route: `config/identity/traef
 
 [OpenChamber](https://github.com/openchamber/openchamber) (MIT) is a web UI for the OpenCode coding agent. The image `ghcr.io/openchamber/openchamber:2.9.1` bundles OpenCode (2.4.6 packages), so this module does not use `opencode-api` from the agents module; the two are independent. Automation keeps using `claude-api` (the headless Claude Code CLI); OpenChamber is for people.
 
-URL: `https://openchamber.forge.localhost:8443`. By decision there is **no Authelia** in front of it: the UI's own password is the only gate. The generated password is random; for the local demo it can be set to anything by writing `.runtime/secrets/openchamber/ui_password` and restarting the container. Anyone who knows the password can run model-driven tools with the Claude login, so do not use a guessable one beyond a local machine.
+URL: `https://openchamber.forge.localhost:8443`. By decision there is **no Authelia** in front of it: the UI's own password is the only gate. The password is a fixed demo login, like the other demo logins: `openchamber` (seeded by `config/openchamber/scripts/generate-secrets.sh`, run by `just workshop`). Set `FORGE_OPENCHAMBER_UI_PASSWORD` to use another one; the seed enforces the value on every run, and when it changes an existing one it tells you to restart (`docker compose restart openchamber`). Anyone who knows the password can run model-driven tools with the Claude login, so do not keep the default beyond a local machine.
 
 ## Claude login (plugin)
 
@@ -23,7 +23,7 @@ URL: `https://openchamber.forge.localhost:8443`. By decision there is **no Authe
 
 | Path (git-ignored) | Purpose |
 |---|---|
-| `.runtime/secrets/openchamber/ui_password` | Random UI password, a Docker secret. `config/openchamber/scripts/generate-secrets.sh` creates it (run by `just workshop`); the wrapper entrypoint exports it for the image, which passes it to the server as `--ui-password`. |
+| `.runtime/secrets/openchamber/ui_password` | UI password (default `openchamber`, see above), a Docker secret. `config/openchamber/scripts/generate-secrets.sh` writes it (run by `just workshop`); the wrapper entrypoint exports it for the image, which passes it to the server as `--ui-password`. |
 | `.runtime/openchamber/claude` | Claude login (`.credentials.json`). Empty until someone logs in. Delete the file to revoke. |
 | `.runtime/openchamber/cache` | OpenCode's npm plugin cache (`opencode-claude-auth` is downloaded on first use, needs internet once). |
 | `.runtime/openchamber/{opencode-config,opencode-share,opencode-state,app,workspaces}` | OpenCode config dir, data, state, OpenChamber settings, project checkouts. |
