@@ -20,6 +20,9 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        # The named volume is owned by another user than git runs as, which git refuses as
+        # "dubious ownership". The container is throwaway, so trusting /src here is safe.
+        git config --global --add safe.directory /src
         find /src -mindepth 1 -delete
         git -c http.extraHeader="Authorization: token $${DEPLOY_TOKEN}" \
           clone --depth 1 --branch main http://gitea:3000/forge/cms-example.git /src

@@ -32,6 +32,10 @@ expect "80-sites.yaml has no route to Dockhand (no host rule, no upstream)" bash
 expect "gitea allows CORS only from the site origin" bash -c "grep -q 'GITEA__cors__ENABLED: \"true\"' '$scm' && grep -q 'GITEA__cors__ALLOW_DOMAIN: https://cms.forge.localhost' '$scm'"
 
 # The Dockhand stack: pinned prebuilt images, no build, no host paths.
+# The fetch container clones into a fresh named volume whose owner differs from the git user, so git
+# refuses the directory ("dubious ownership") unless /src is marked safe before the clone.
+expect "fetch marks /src as a safe git directory before cloning" awk '!safe && /safe\.directory \/src/ {safe = NR} !clone && /clone / {clone = NR} END {exit !(safe && clone && safe < clone)}' "$stack"
+
 # A service-level `build:` key sits at exactly 4 spaces of indent. The service named build sits at 2
 # and `depends_on: build:` at 6, neither is a build instruction.
 expect "deploy stack has no build: key inside a service" bash -c "! grep -Eq '^ {4}build:' '$stack'"
