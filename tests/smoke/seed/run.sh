@@ -17,7 +17,7 @@ repo_root="$(cd "${here}/../../.." && pwd)"
 . "${repo_root}/scripts/seed/grafana.sh"
 . "${repo_root}/scripts/seed/knowledge.sh"
 
-expected_checks=43
+expected_checks=44
 ran=0
 failures=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -146,6 +146,12 @@ cms_repo_has_site_files() {
   cms_file .forge/agents.yaml | grep -q '@forge-worker'
   cms_file deploy/compose.yaml | grep -q 'cms-site'
 }
+cms_repo_has_ci_workflow() { # host-mode runner label, no JavaScript actions
+  local workflow; workflow="$(cms_file .gitea/workflows/ci.yaml)"
+  printf '%s' "$workflow" | grep -q 'runs-on: forge-host'
+  ! printf '%s' "$workflow" | grep -Eq '^\s*-?\s*uses:'
+  cms_file scripts/install-hugo.sh | grep -q 'sha256sum -c'
+}
 cms_decap_config_rendered() { # no template placeholder left, and a real OAuth client id is present
   local config; config="$(cms_file static/admin/config.yml)"
   ! printf '%s' "$config" | grep -q '__[A-Z_]*__'
@@ -226,6 +232,7 @@ check "agents containers mounted a non-empty worker token" agents_have_worker_to
 check "seed-summary.txt is mode 600 and complete" summary_file_private
 check "seed-summary.txt lists the fixed username / password pairs" summary_lists_fixed_logins
 check "forge/cms-example has the Hugo site, agent config and deploy stack" cms_repo_has_site_files
+check "forge/cms-example has the CI workflow on the forge-host runner with a verified Hugo install" cms_repo_has_ci_workflow
 check "forge/cms-example Decap config is rendered with a real OAuth client id" cms_decap_config_rendered
 check "forge/cms-example has the type, priority, status and agent-ready labels" cms_labels_exist
 check "forge/cms-example has two milestones" cms_milestones_exist
