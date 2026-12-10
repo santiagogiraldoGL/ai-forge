@@ -21,6 +21,7 @@ validate_compose() {
 }
 
 run_step "operator script self-tests" bash "${FORGE_ROOT}/scripts/tests/run.sh"
+run_step "CMS example template static checks" bash "${FORGE_ROOT}/tests/template/cms-example/static.sh"
 
 if ls "$FORGE_TERRAFORM_DIR"/*.tf >/dev/null 2>&1 && command -v terraform >/dev/null 2>&1; then
   run_step "terraform fmt/validate" validate_terraform
