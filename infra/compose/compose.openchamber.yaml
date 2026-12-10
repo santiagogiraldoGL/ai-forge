@@ -1,0 +1,70 @@
+# OpenChamber module: web UI for OpenCode (the image bundles OpenCode) at
+# https://openchamber.forge.localhost:${FORGE_HTTPS_PORT:-8443}, forge-admins only (Authelia).
+# On `exec` ONLY, like the other agent containers: no Docker socket, no published ports, no route to
+# Postgres. Traefik is on exec too (config/identity/traefik/dynamic/90-openchamber.yaml).
+# The UI password is a Docker secret read by the wrapper entrypoint; the Claude login (plugin
+# opencode-claude-auth) lives in a git-ignored bind mount. Details: config/openchamber/README.md.
+
+services:
+  openchamber:
+    image: ghcr.io/openchamber/openchamber:2.9.1
+    restart: unless-stopped
+    init: true
+    # The image hardcodes HOME=/home/openchamber and takes the password only from the environment, so
+    # this wrapper reads the secret file and hands over to the image's own entrypoint.
+    entrypoint:
+      - sh
+      - -c
+      - 'OPENCHAMBER_UI_PASSWORD="$$(cat /run/secrets/openchamber_ui_password)"; export OPENCHAMBER_UI_PASSWORD; exec sh /home/openchamber/openchamber-entrypoint.sh'
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    mem_limit: ${FORGE_OPENCHAMBER_MEMORY_LIMIT:-3g}
+    cpus: ${FORGE_OPENCHAMBER_CPUS:-2.0}
+    networks:
+      - exec
+    secrets:
+      - openchamber_ui_password
+    volumes:
+      # Claude login read (and refreshed) by the opencode-claude-auth plugin: .credentials.json.
+      - type: bind
+        source: ../../.runtime/openchamber/claude
+        target: /home/openchamber/.claude
+      # Writable OpenCode config dir (plugin installs land here); opencode.json itself is tracked
+      # in the repo and mounted read-only on top.
+      - type: bind
+        source: ../../.runtime/openchamber/opencode-config
+        target: /home/openchamber/.config/opencode
+      - type: bind
+        source: ../../config/openchamber/opencode.json
+        target: /home/openchamber/.config/opencode/opencode.json
+        read_only: true
+      # Where OpenCode unpacks npm plugins (opencode-claude-auth); kept so a recreate does not re-download.
+      - type: bind
+        source: ../../.runtime/openchamber/cache
+        target: /home/openchamber/.cache/opencode
+      - type: bind
+        source: ../../.runtime/openchamber/opencode-share
+        target: /home/openchamber/.local/share/opencode
+      - type: bind
+        source: ../../.runtime/openchamber/opencode-state
+        target: /home/openchamber/.local/state/opencode
+      - type: bind
+        source: ../../.runtime/openchamber/app
+        target: /home/openchamber/.config/openchamber
+      - type: bind
+        source: ../../.runtime/openchamber/workspaces
+        target: /home/openchamber/workspaces
+    healthcheck:
+      # Any HTTP answer (even the 401 of the password gate) means the server is up.
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+secrets:
+  openchamber_ui_password:
+    file: ../../.runtime/secrets/openchamber/ui_password

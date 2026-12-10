@@ -1,0 +1,16 @@
+# OpenChamber (openchamber.forge.localhost): web UI for OpenCode. It runs model-driven tools with a
+# Claude login, so access is Authelia + forge-admins only (see the access_control rules), plus the
+# UI's own password. Traefik reaches it over the exec network; no Docker labels (file provider only).
+http:
+  routers:
+    openchamber:
+      rule: 'Host(`openchamber.forge.localhost`)'
+      entryPoints: [websecure]
+      middlewares: [authelia, security-headers]
+      service: openchamber
+      tls: {}
+  services:
+    openchamber:
+      loadBalancer:
+        servers:
+          - url: 'http://openchamber:3000'

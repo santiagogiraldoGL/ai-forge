@@ -1,0 +1,3 @@
+{
+  "plugins": ["opencode-claude-auth@3.0.1"]
+}

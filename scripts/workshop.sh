@@ -147,7 +147,7 @@ mkdir -p "$FORGE_DATA_DIR"/identity/authelia "$FORGE_DATA_DIR"/identity/lldap "$
 ls -ld "$FORGE_DATA_DIR"/*
 
 step "3. Generate Docker secrets (.runtime/secrets/, idempotent)"
-for s in config/identity/scripts/generate-secrets.sh config/gitea/scripts/generate-secrets.sh config/agents/scripts/generate-secrets.sh config/knowledge/scripts/generate-secrets.sh; do
+for s in config/identity/scripts/generate-secrets.sh config/gitea/scripts/generate-secrets.sh config/agents/scripts/generate-secrets.sh config/openchamber/scripts/generate-secrets.sh config/knowledge/scripts/generate-secrets.sh; do
   echo "-- $s"; bash "$s" || echo "WARN: $s exited non-zero"
 done
 echo "-- secret files (names and sizes only):"

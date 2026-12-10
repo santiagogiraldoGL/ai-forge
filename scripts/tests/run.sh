@@ -147,5 +147,21 @@ FAKE_RUNNING=1 run_in "$root" login.sh bogus
 check "login rejects an unknown action" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "usage"'
 check "login script invokes claude auth login for the interactive path" 'grep -q "claude auth login" "$root/scripts/login.sh"'
 
+# login openchamber: the OpenChamber container has no claude CLI, so the login runs in a one-off
+# claude-agent container against .runtime/openchamber/claude. Status only looks at that directory.
+run_in "$root" login.sh openchamber status
+check "login openchamber status reports not signed in when there is no credentials file" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "not signed in"'
+mkdir -p "$root/.runtime/openchamber/claude" && printf "{}" > "$root/.runtime/openchamber/claude/.credentials.json"
+run_in "$root" login.sh openchamber status
+check "login openchamber status reports signed in once the credentials file exists" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -qi "signed in" && ! echo "$OUTPUT" | grep -qi "not signed in"'
+check "login openchamber status never prints the credentials" '! echo "$OUTPUT" | grep -q "{}"'
+rm -f "$root/.runtime/openchamber/claude/.credentials.json"
+: > "$root/fake.log"
+run_in "$root" login.sh openchamber
+check "login openchamber refuses to run without an interactive terminal" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "terminal" && ! grep -q "docker run" "$root/fake.log"'
+check "login openchamber runs the claude-agent image as uid 1000 against the openchamber login directory" 'grep -q -- "--user 1000:1000" "$root/scripts/login.sh" && grep -q "runtime/openchamber/claude" "$root/scripts/login.sh" && grep -q "ai-forge/claude-agent" "$root/scripts/login.sh"'
+run_in "$root" login.sh openchamber bogus
+check "login openchamber rejects an unknown sub-action" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "usage"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]
