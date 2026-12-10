@@ -40,6 +40,10 @@ test:
 logs *services:
     scripts/logs.sh "$@"
 
+# Sign the claude-api agents in with an OAuth account instead of an API key (also: status, logout)
+login *args:
+    scripts/login.sh "$@"
+
 # Archive available persistent volumes to backups/<timestamp>/
 backup:
     scripts/backup.sh

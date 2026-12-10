@@ -25,6 +25,15 @@ write_secret() { # name value
 
 random_token() { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 48; }
 
+# Persistent home for an OAuth login (`docker exec -it <claude-api> claude auth login`), mounted at
+# /home/agent/.claude. The parent is private (0700); the directory itself is writable for the
+# unprivileged container user (uid 10001). It stays empty unless someone logs in.
+auth_dir="${repo_root}/.runtime/agents/claude-auth"
+mkdir -p "${auth_dir}"
+chmod 700 "$(dirname "${auth_dir}")"
+chmod 777 "${auth_dir}"
+echo "ready    agents/claude-auth (empty until 'claude auth login')"
+
 write_secret opencode_server_password "$( [[ -s "${secrets_dir}/opencode_server_password" ]] || random_token )"
 write_secret claude_api_token "$( [[ -s "${secrets_dir}/claude_api_token" ]] || random_token )"
 write_secret anthropic_api_key "${ANTHROPIC_API_KEY:-}"

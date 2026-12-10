@@ -108,5 +108,44 @@ check "backup output stays under backups/" 'test -d "$root/backups"'
 run_in "$root" backup.sh
 check "backup with no volumes fails with provision hint" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q '\''just provision'\'''
 
+# login: signs the claude-api container in with `claude auth login`. A dedicated shim answers the
+# three Docker questions the script asks (which container, which mounts, exec) and logs the exec.
+root="$(new_root login)"
+printf 'X=1\n' > "$root/.env"
+touch "$root/infra/compose/compose.yaml"
+cat > "$root/shim/docker" <<'SHIM'
+#!/usr/bin/env bash
+echo "docker $*" >> "${FAKE_LOG}"
+case "$1" in
+  info) exit 0 ;;
+  compose)
+    case " $* " in
+      *" version "*) exit 0 ;;
+      *" ps "*) [ "${FAKE_RUNNING:-0}" = 1 ] && echo "fakecid123"; exit 0 ;;
+    esac ;;
+  inspect) echo "${FAKE_MOUNTS:-/projects /workspaces}"; exit 0 ;;
+  exec) echo "fake exec output"; exit 0 ;;
+esac
+exit 0
+SHIM
+chmod +x "$root/shim/docker"
+run_in "$root" login.sh
+check "login fails with a 'just up' hint when claude-api is not running" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q "just up"'
+FAKE_RUNNING=1 run_in "$root" login.sh status
+check "login status fails with a 'just up' hint when the login mount is missing" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q "just up" && echo "$OUTPUT" | grep -qi "mount"'
+FAKE_RUNNING=1 FAKE_MOUNTS="/projects /home/agent/.claude" run_in "$root" login.sh
+check "login refuses to run without an interactive terminal" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "terminal"'
+check "login without a terminal never reaches docker exec" '! grep -q "docker exec" "$root/fake.log"'
+: > "$root/fake.log"
+FAKE_RUNNING=1 FAKE_MOUNTS="/projects /home/agent/.claude" run_in "$root" login.sh status
+check "login status runs claude auth status in the claude-api container" 'test "$STATUS" -eq 0 && grep -q "docker exec .*fakecid123 claude auth status" "$root/fake.log"'
+check "login status also reports the API view (llm_configured)" 'grep -q "healthz" "$root/fake.log"'
+: > "$root/fake.log"
+FAKE_RUNNING=1 FAKE_MOUNTS="/projects /home/agent/.claude" run_in "$root" login.sh logout
+check "login logout runs claude auth logout in the claude-api container" 'test "$STATUS" -eq 0 && grep -q "docker exec .*fakecid123 claude auth logout" "$root/fake.log"'
+FAKE_RUNNING=1 run_in "$root" login.sh bogus
+check "login rejects an unknown action" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "usage"'
+check "login script invokes claude auth login for the interactive path" 'grep -q "claude auth login" "$root/scripts/login.sh"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]

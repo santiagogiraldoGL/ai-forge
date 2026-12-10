@@ -83,6 +83,14 @@ services:
         source: projects
         target: /projects
         read_only: true
+      # Optional OAuth login instead of an API key: `docker exec -it <claude-api> claude auth login`
+      # writes .credentials.json here, so it survives restarts. Empty until someone logs in; delete
+      # the directory content (or `claude auth logout`) to revoke. See config/agents/README.md.
+      - type: bind
+        source: ../../.runtime/agents/claude-auth
+        target: /home/agent/.claude
+        bind:
+          create_host_path: true
     tmpfs:
       - /workspaces:size=${FORGE_AGENT_WORKSPACE_SIZE:-1g},uid=10001,gid=10001,mode=0700
       - /home/agent:size=256m,uid=10001,gid=10001,mode=0700

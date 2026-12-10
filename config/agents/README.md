@@ -46,6 +46,24 @@ docker compose -f infra/compose/compose.yaml ... -f infra/compose/compose.agents
 tests/smoke/agents/agents-health.sh && tests/smoke/agents/isolation.sh
 ```
 
+## OAuth login instead of an API key (`claude-api`)
+
+`claude-api` accepts either the `anthropic_api_key` secret or an OAuth login done inside the container. The container is Linux, so it cannot reuse the host's login (on macOS Claude Code keeps it in the Keychain, not in `~/.claude*`); the host profile directory is deliberately **not** mounted, because it also holds session history, project memory, hooks and plugins that agent runs must not see. Log in once instead:
+
+```bash
+just login            # claude auth login in the container: open the printed URL, paste the code back
+just login status     # sign-in state plus the API's llm_configured (no restart needed after login)
+just login logout     # sign out
+```
+
+`just login` needs a real terminal and a running `claude-api` that has the login mount (run `just up` first; it tells you if not). Inside Claude Code, type `! just login`. It wraps `docker exec -it <claude-api> claude auth login` (`scripts/login.sh`).
+
+- The login lands in `.runtime/agents/claude-auth/` (bind-mounted at `/home/agent/.claude`, git-ignored, created by `generate-secrets.sh`), so it survives restarts. Revoke with `just login logout` or by emptying that directory.
+- `llm_configured` and the 503 check look for `.credentials.json` on every call; the file's content is never read or logged. An API key, when set, still takes precedence.
+- The credential is readable by the agent process by design (same limit as the API key, see below). Use an account whose terms allow automated, headless use; a long-lived API key under your own control is the stricter alternative.
+- Anything placed in that directory becomes user-level Claude settings (`--setting-sources user`), so keep it for the login only.
+- Unverified: the interactive login flow inside the container (printed URL, pasted code) and a first real model call.
+
 ## Required environment variables
 
 All have defaults; none carries a secret. Secrets are files, not variables.
