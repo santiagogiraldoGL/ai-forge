@@ -1,0 +1,74 @@
+# Publishing stack for the example site, deployed by Dockhand as the git stack "cms-example".
+# Prebuilt, pinned images only (no `build:`), so the Docker socket proxy needs no BUILD access.
+# No host bind mounts: Dockhand clones this repo into its own data directory, so host paths would
+# not match. Everything flows through named volumes.
+#
+#   fetch  clones main with a read-only deploy token (env DEPLOY_TOKEN, set on the Dockhand stack)
+#   build  renders the site with Hugo into the cms-site volume
+#   web    serves cms-site; Traefik routes cms.forge.localhost to http://cms-site:80
+#
+# fetch and build are one-shot containers. Every deploy must recreate them (force recreate on the
+# Dockhand stack), otherwise a redeploy would keep serving the previous build.
+name: cms-example
+
+services:
+  fetch:
+    image: alpine/git:2.47.2
+    restart: "no"
+    environment:
+      DEPLOY_TOKEN: ${DEPLOY_TOKEN:?set DEPLOY_TOKEN on the Dockhand stack}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        find /src -mindepth 1 -delete
+        git -c http.extraHeader="Authorization: token $${DEPLOY_TOKEN}" \
+          clone --depth 1 --branch main http://gitea:3000/forge/cms-example.git /src
+        git -C /src rev-parse HEAD > /src/.commit
+    volumes:
+      - cms-src:/src
+    networks:
+      - edge
+
+  build:
+    image: hugomods/hugo:exts-0.147.9
+    restart: "no"
+    depends_on:
+      fetch:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export HUGO_PARAMS_COMMIT="$$(cat /src/.commit)"
+        hugo --source /src --destination /public --cleanDestinationDir --minify
+    volumes:
+      # Writable: Hugo keeps its build lock (.hugo_build.lock) in the source directory.
+      - cms-src:/src
+      - cms-site:/public
+
+  web:
+    image: nginx:1.27.5-alpine
+    container_name: cms-site
+    restart: unless-stopped
+    depends_on:
+      build:
+        condition: service_completed_successfully
+    volumes:
+      - cms-site:/usr/share/nginx/html:ro
+    networks:
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  cms-src:
+  cms-site:
+
+networks:
+  edge:
+    name: ai-forge-edge
+    external: true

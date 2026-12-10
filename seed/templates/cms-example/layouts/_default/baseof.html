@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="{{ site.LanguageCode }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="forge-commit" content="{{ site.Params.commit }}">
+  <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} | {{ site.Title }}{{ end }}</title>
+  <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">{{ site.Title }}</a>
+    <nav><a href="/about/">About</a> <a href="/posts/">Posts</a></nav>
+  </header>
+  <main>
+    {{ block "main" . }}{{ end }}
+  </main>
+  <footer>
+    <small>Published by the forge pipeline, commit {{ site.Params.commit }}.</small>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,13 @@
+baseURL = "https://cms.forge.localhost:__FORGE_HTTPS_PORT__/"
+languageCode = "en-us"
+title = "Forge CMS Example"
+disableKinds = ["taxonomy", "term"]
+
+[params]
+  description = "A Hugo site edited through Decap CMS and published by the forge SDLC."
+  # Set at build time from the deployed commit (HUGO_PARAMS_COMMIT); shown in the page head so the
+  # pipeline can prove which commit is live.
+  commit = "dev"
+
+[markup.goldmark.renderer]
+  unsafe = false
