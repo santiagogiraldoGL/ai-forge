@@ -40,6 +40,12 @@ for (const name of ["opencode-api", "claude-api"]) {
   const projects = (service.volumes || []).find((v) => v.target === "/projects");
   check(projects && projects.read_only === true, `${name} mounts the projects volume read-only`);
 }
+// An OAuth login (docker exec -it ... claude auth login) must survive restarts: claude-api keeps it in
+// a writable bind mount under the git-ignored .runtime; nothing else gets a login mount.
+const loginMount = (compose.services["claude-api"].volumes || []).find((v) => v.target === "/home/agent/.claude");
+check(Boolean(loginMount) && loginMount.type === "bind" && loginMount.read_only !== true && /\/\.runtime\/agents\/claude-auth$/.test(loginMount.source),
+  "claude-api keeps an OAuth login in a writable bind mount under .runtime/agents/claude-auth");
+check(!(compose.services["opencode-api"].volumes || []).some((v) => String(v.target).startsWith("/home/agent")), "opencode-api gets no login mount");
 process.exit(failures ? 1 : 0);
 ' || failures=$((failures + 1))
 
