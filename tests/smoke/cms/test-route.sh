@@ -6,7 +6,10 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 require_docker
 require_service gitea_id gitea
-require_service site_id cms-site
+# cms-site belongs to the Dockhand-deployed Compose project cms-example, not to ai-forge, so it is
+# found by its fixed container name (container_name in deploy/compose.yaml).
+site_id="$(docker ps -q --filter 'name=^cms-site$' --filter status=running | head -n 1)"
+if [ -z "$site_id" ]; then echo "FAIL  container cms-site is not running" >&2; exit 1; fi
 
 site_status="$(traefik_headers cms.forge.localhost / | head -n 1)"
 if [[ "$site_status" == *" 200"* ]]; then pass "cms.forge.localhost serves the site without a login (${site_status})"; else fail "cms.forge.localhost returned '${site_status}' (expected 200)"; fi
