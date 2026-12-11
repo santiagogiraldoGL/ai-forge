@@ -151,9 +151,7 @@ mkdir -p "$FORGE_DATA_DIR"/identity/authelia "$FORGE_DATA_DIR"/identity/lldap "$
 ls -ld "$FORGE_DATA_DIR"/*
 
 step "3. Generate Docker secrets (.runtime/secrets/, idempotent)"
-for s in config/identity/scripts/generate-secrets.sh config/gitea/scripts/generate-secrets.sh config/agents/scripts/generate-secrets.sh config/openchamber/scripts/generate-secrets.sh config/knowledge/scripts/generate-secrets.sh; do
-  echo "-- $s"; bash "$s" || echo "WARN: $s exited non-zero"
-done
+bash scripts/secrets.sh || echo "WARN: a module secrets script failed (see above)"   # one script per module, discovered by convention
 echo "-- secret files (names and sizes only):"
 find .runtime/secrets -type f -exec wc -c {} + 2>/dev/null | sed 's#^ *##'
 echo "-- empty secret files (expected only: runner_registration_token, any LLM key placeholder):"
