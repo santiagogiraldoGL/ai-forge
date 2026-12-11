@@ -27,6 +27,7 @@ EXTRA_ENV=(
 )
 
 RUN_BUILD=1            # 1 = docker compose build (agents images are built locally)
+RUN_PULL=0             # 1 = git pull --ff-only origin main first (--pull)
 RUN_UP=1               # 1 = just up
 REGISTER_RUNNER=1      # 1 = seed Gitea and register the runner (scripts/seed.sh services)
 #############################################################################
@@ -43,6 +44,7 @@ Usage: bash scripts/sandbox.sh [options]
   --set NAME=VALUE            extra .env variable; repeatable
   --env-file F                file of NAME=VALUE lines to load as extra .env variables
   --no-build                  skip `docker compose build`
+  --pull                      git pull --ff-only origin main first (default: leave the checkout alone)
   --no-up                     validate only: skip `just up`, health wait and runner registration
   --no-runner                 skip Gitea runner registration
   --non-interactive           never prompt; abort if a required value is missing
@@ -74,6 +76,7 @@ while [[ $# -gt 0 ]]; do
         EXTRA_ENV+=("$line")
       done < "$2"; shift 2 ;;
     --no-build) RUN_BUILD=0; shift ;;
+    --pull) RUN_PULL=1; shift ;;
     --no-up) RUN_UP=0; REGISTER_RUNNER=0; shift ;;
     --no-runner) REGISTER_RUNNER=0; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
@@ -84,13 +87,13 @@ done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
+. "$ROOT/scripts/lib.sh"   # shared helpers: die, env_value, forge_compose (same compose file list as `just up`)
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="$ROOT/.runtime/sandbox-$STAMP.log"
 exec 3>&1   # fd 3 = the original terminal; used to print logins without writing them to the log
 exec > >(tee -a "$LOG") 2>&1
 
 step() { printf '\n==== %s\n' "$*"; }
-die() { echo "ABORT: $*" >&2; exit 1; }
 
 ask() { # ask VAR "prompt" [default] : prompt only if VAR is empty
   local var="$1" prompt="$2" default="${3:-}" reply
@@ -103,7 +106,6 @@ ask() { # ask VAR "prompt" [default] : prompt only if VAR is empty
   printf -v "$var" '%s' "$reply"
 }
 # Reuse a value already in .env before asking.
-env_value() { [[ -f .env ]] && grep -m1 "^$1=" .env | cut -d= -f2-; }
 [[ -n "$FORGE_DATA_DIR" ]] || FORGE_DATA_DIR="$(env_value FORGE_DATA_DIR)"
 case "$FORGE_DATA_DIR" in /absolute/*|"") FORGE_DATA_DIR="" ;; esac   # ignore the template placeholder
 ask FORGE_DATA_DIR "Absolute path for local Forge data (will be created)" "$HOME/ai-forge-data"
@@ -116,8 +118,10 @@ if [[ "$GENERATE_PASSWORDS" == 1 ]]; then echo "--generate-passwords: human logi
 git check-ignore -q .env || die ".env is not git-ignored; refusing to write secrets."
 command -v openssl >/dev/null || die "openssl is required."
 
-step "0. Pull latest main"
-git pull --ff-only origin main || die "git pull failed (local changes on main?)."
+if [[ "$RUN_PULL" == 1 ]]; then
+  step "0. Pull latest main"
+  git pull --ff-only origin main || die "git pull failed (local changes on main?)."
+fi
 
 step "1. Write required variables into .env (mode 600; .env.example untouched)"
 [[ -f .env ]] || { just init || die "just init failed"; }
@@ -159,23 +163,17 @@ step "3b. Local TLS certificate (mkcert; scripts/certs.sh, idempotent, never run
 bash scripts/certs.sh || echo "WARN: scripts/certs.sh failed; Traefik falls back to its self-signed certificate (browser warning)."
 
 set -a; . ./.env; set +a
-FILES=()
-for f in infra/compose/compose.yaml infra/compose/compose.identity.yaml infra/compose/compose.scm.yaml infra/compose/compose.agents.yaml \
-         infra/compose/compose.knowledge.yaml infra/compose/compose.observability.yaml infra/compose/compose.management.yaml infra/compose/compose.dashboard.yaml; do
-  [[ -f "$f" ]] && FILES+=(-f "$f")
-done
-DC=(docker compose -p ai-forge --env-file .env "${FILES[@]}")
 
 step "4. Validate combined Compose config"
-"${DC[@]}" config --quiet && echo "PASS compose config" || die "compose config failed; likely a missing variable (see message above)."
+forge_compose config --quiet && echo "PASS compose config" || die "compose config failed; likely a missing variable (see message above)."
 
-if [[ "$RUN_BUILD" == 1 ]]; then step "5. Build local images"; "${DC[@]}" build || die "build failed"; fi
+if [[ "$RUN_BUILD" == 1 ]]; then step "5. Build local images"; forge_compose build || die "build failed"; fi
 
 if [[ "$RUN_UP" == 1 ]]; then
   # Authelia gates `just up` (depends_on service_healthy) and needs the LDAP bind user, so the
   # directory is seeded before the full stack starts.
   step "6. Phase 1: start lldap only, seed identity"
-  "${DC[@]}" up -d lldap || die "could not start lldap"
+  forge_compose up -d lldap || die "could not start lldap"
   bash scripts/seed.sh identity || die "identity seed failed"
 
   step "7. Phase 2: just up"; just up || die "just up failed"
@@ -183,14 +181,14 @@ if [[ "$RUN_UP" == 1 ]]; then
   for i in $(seq 1 18); do
     # Services without a Docker healthcheck (e.g. loki) only need to be running; the runner stays
     # unhealthy until it is registered (phase 3), so it is excluded from the wait.
-    bad="$("${DC[@]}" ps -a --format '{{.Service}}|{{.Health}}|{{.State}}' | awk -F'|' '$1!="runner" && ($3!="running" || ($2!="" && $2!="healthy")) {print $1" ("$2"/"$3")"}')"
+    bad="$(forge_compose ps -a --format '{{.Service}}|{{.Health}}|{{.State}}' | awk -F'|' '$1!="runner" && ($3!="running" || ($2!="" && $2!="healthy")) {print $1" ("$2"/"$3")"}')"
     [[ -z "$bad" ]] && { echo "all services healthy/running"; break; }
     echo "waiting: $(echo "$bad" | tr '\n' ';')"; sleep 10
   done
 fi
 
 step "9. Status"
-"${DC[@]}" ps
+forge_compose ps
 just doctor || true
 
 if [[ "$REGISTER_RUNNER" == 1 ]]; then
