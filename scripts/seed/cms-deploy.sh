@@ -41,7 +41,7 @@ cms_ensure_deployer() {
   local password_file="${CMS_SECRETS_DIR}/forge_deployer_password" team_id
   cms_ensure_secret_file "$password_file"
   gitea_ensure_user forge-deployer forge-deployer@forge.localhost "$password_file" false
-  gitea_ensure_token forge-deployer "$password_file" cms-deploy-seed read:repository "${CMS_SECRETS_DIR}/deploy_token" 600 || true
+  gitea_ensure_token forge-deployer "$password_file" cms-deploy-seed read:repository "${CMS_SECRETS_DIR}/deploy_token" 600 "$CMS_REPO_API" || true
   gitea_token "$(cms_admin_token)" GET "/orgs/${GITEA_ORG}/teams"
   team_id="$(printf '%s' "$GITEA_BODY" | jq -r '.[] | select(.name == "deployers") | .id' 2>/dev/null || true)"
   if [ -z "$team_id" ]; then

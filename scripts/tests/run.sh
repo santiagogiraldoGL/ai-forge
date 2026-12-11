@@ -226,5 +226,28 @@ check "cms-deploy.sh holds the publishing path (proxy write access, Dockhand sta
 check "cms.sh only talks to Gitea: no Dockhand, no proxy, no deploy code" '! grep -qi "dockhand\|proxy\|forge_compose" "$cms_seed" && ! grep -q "^cms_ensure_deployer()" "$cms_seed"'
 check "seed.sh runs the services phase from one function used by both services and all" 'test "$(grep -c "^ *seed_cms_deploy$" "$SOURCE_ROOT/scripts/seed.sh")" -eq 1 && grep -q "^seed_services()" "$SOURCE_ROOT/scripts/seed.sh"'
 
+# gitea_ensure_token must keep a working token. A token that lacks the read:user scope (the CMS
+# deployer's read:repository one) cannot call GET /user, so it must be validated on another path;
+# otherwise every seed run revokes it and Dockhand's stored copy goes stale.
+root="$(new_root ensure-token)"
+printf 'FORGE_DATA_DIR=%s/data\n' "$root" > "$root/.env"
+mkdir -p "$root/scripts/seed" "$root/.runtime"
+cp "$SOURCE_ROOT"/scripts/seed/lib.sh "$SOURCE_ROOT"/scripts/seed/gitea.sh "$root/scripts/seed/"
+printf 'existing-token' > "$root/.runtime/deploy_token"
+ensure_token_calls() { # check_path_arg ; prints the API paths gitea_ensure_token validated with
+  ( FORGE_ROOT="$root" . "$root/scripts/seed/gitea.sh"
+    gitea_token() { echo "validated ${2} ${3}"; if [ "$3" = "/user" ]; then GITEA_STATUS=403; GITEA_BODY='{}'; else GITEA_STATUS=200; GITEA_BODY='{"name":"cms-example"}'; fi; }
+    gitea_basic() { echo "revoked"; }
+    GITEA_CID=fakecid
+    docker() { echo "generated"; echo newtoken; }
+    gitea_ensure_token forge-deployer /dev/null cms-deploy-seed read:repository "$root/.runtime/deploy_token" 600 ${1:+"$1"} ) 2>&1
+}
+default_run="$(ensure_token_calls)"
+check "a token without read:user is revoked when only GET /user is tried (the old behavior this guards)" 'echo "$default_run" | grep -q revoked'
+printf 'existing-token' > "$root/.runtime/deploy_token"   # the run above replaced it, as the old code did
+repo_run="$(ensure_token_calls /repos/forge/cms-example)"
+check "gitea_ensure_token keeps a token that is valid on the given check path" 'echo "$repo_run" | grep -q "validated GET /repos/forge/cms-example" && ! echo "$repo_run" | grep -q "revoked\|generated" && test "$(cat "$root/.runtime/deploy_token")" = "existing-token"'
+check "the CMS deployer token is validated on the repo it reads, not on /user" 'grep -q "gitea_ensure_token forge-deployer .*CMS_REPO_API" "$SOURCE_ROOT/scripts/seed/cms-deploy.sh"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]
