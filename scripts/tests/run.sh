@@ -29,7 +29,8 @@ esac
 exit 0
 SHIM
   printf '#!/usr/bin/env bash\necho "terraform $*" >> "${FAKE_LOG}"\n' > "$root/shim/terraform"
-  chmod +x "$root/shim/docker" "$root/shim/terraform"
+  printf '#!/usr/bin/env bash\necho "just $*" >> "${FAKE_LOG}"\n' > "$root/shim/just"   # tests must not need a host-installed just
+  chmod +x "$root/shim/docker" "$root/shim/terraform" "$root/shim/just"
   echo "$root"
 }
 
@@ -46,7 +47,7 @@ check "init fails with actionable error when .env.example is missing" 'test "$ST
 printf 'FORGE_HTTP_PORT=8080\nSECRET_PLACEHOLDER=change-me\n' > "$root/.env.example"
 run_in "$root" init.sh
 check "init creates .env from template" 'test "$STATUS" -eq 0 -a -f "$root/.env"'
-check "init sets .env mode 600" 'test "$(stat -f %Lp "$root/.env" 2>/dev/null || stat -c %a "$root/.env")" = "600"'
+check "init sets .env mode 600" 'test "$(stat -c %a "$root/.env" 2>/dev/null || stat -f %Lp "$root/.env")" = "600"'
 echo "EXTRA=keep-me" >> "$root/.env"
 run_in "$root" init.sh
 check "init rerun succeeds and does not overwrite .env" 'grep -q EXTRA=keep-me "$root/.env"'
@@ -248,6 +249,12 @@ printf 'existing-token' > "$root/.runtime/deploy_token"   # the run above replac
 repo_run="$(ensure_token_calls /repos/forge/cms-example)"
 check "gitea_ensure_token keeps a token that is valid on the given check path" 'echo "$repo_run" | grep -q "validated GET /repos/forge/cms-example" && ! echo "$repo_run" | grep -q "revoked\|generated" && test "$(cat "$root/.runtime/deploy_token")" = "existing-token"'
 check "the CMS deployer token is validated on the repo it reads, not on /user" 'grep -q "gitea_ensure_token forge-deployer .*CMS_REPO_API" "$SOURCE_ROOT/scripts/seed/cms-deploy.sh"'
+
+# CI: the repo's own checks run on every pull request and on main.
+ci_workflow="$SOURCE_ROOT/.github/workflows/ci.yaml"
+check "CI workflow runs on pull requests and pushes to main" 'grep -q "pull_request" "$ci_workflow" && grep -q "branches: \[main\]" "$ci_workflow"'
+check "CI workflow runs the operator self-tests and shellcheck at error severity" 'grep -q "scripts/tests/run.sh" "$ci_workflow" && grep -q "shellcheck --severity=error" "$ci_workflow"'
+check "no heredoc delimiter that a body line starts with (shellcheck SC1122)" '! grep -q "<<NEXT$" "$SOURCE_ROOT/scripts/certs.sh"'
 
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]

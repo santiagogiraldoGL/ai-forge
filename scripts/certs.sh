@@ -97,7 +97,7 @@ log ""
 if root_ca_is_trusted "$root_ca"; then
   log "The mkcert root CA is already trusted by this system. Restart Brave if it still shows a warning."
 else
-  cat <<NEXT
+  cat <<TRUST_STEPS
 NEXT STEP, run this yourself (it modifies the macOS trust store and asks for your password):
 
     mkcert -install
@@ -107,5 +107,5 @@ Verify:    bash scripts/certs.sh --check
            openssl s_client -connect 127.0.0.1:${FORGE_HTTPS_PORT:-8443} -servername git.forge.localhost -CAfile "${root_ca}" </dev/null | grep 'Verify return code'
 Uninstall: mkcert -uninstall   (removes the root CA from the trust stores; delete $(dirname "$root_ca") to destroy the CA itself)
 Firefox:   mkcert -install also covers Firefox if its NSS profile is present; restart Firefox afterwards.
-NEXT
+TRUST_STEPS
 fi

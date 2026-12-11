@@ -1,0 +1,23 @@
+name: ci
+
+# Offline checks only: no Docker daemon, no stack, no secrets. The live smoke tests need the
+# running stack and stay a local step (`just smoke`).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Operator script self-tests
+        run: bash scripts/tests/run.sh
+
+      - name: Shellcheck (errors fail the build)
+        run: git ls-files '*.sh' | xargs shellcheck --severity=error -x
