@@ -23,11 +23,24 @@ set -euo pipefail
 . "${SEED_DIR}/gitea.sh"
 . "${SEED_DIR}/dockhand.sh"
 . "${SEED_DIR}/cms.sh"
+. "${SEED_DIR}/cms-deploy.sh"
 . "${SEED_DIR}/grafana.sh"
 . "${SEED_DIR}/knowledge.sh"
 . "${SEED_DIR}/summary.sh"
 
 usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+# The services phase, in dependency order (Gitea before the CMS repo, the CMS repo before its deploy).
+seed_services() {
+  seed_gitea
+  seed_dockhand
+  seed_cms
+  seed_cms_deploy
+  seed_grafana
+  seed_knowledge
+  seed_write_summary
+  seed_print_summary
+}
 
 phase="${1:-}"
 case "$phase" in
@@ -36,23 +49,11 @@ case "$phase" in
     seed_write_summary
     ;;
   services)
-    seed_gitea
-    seed_dockhand
-    seed_cms
-    seed_grafana
-    seed_knowledge
-    seed_write_summary
-    seed_print_summary
+    seed_services
     ;;
   all)
     seed_identity
-    seed_gitea
-    seed_dockhand
-    seed_cms
-    seed_grafana
-    seed_knowledge
-    seed_write_summary
-    seed_print_summary
+    seed_services
     ;;
   summary)
     seed_write_summary

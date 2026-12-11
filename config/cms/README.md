@@ -4,7 +4,7 @@ A seeded demo project that exercises the whole software loop on the local stack:
 `@forge-worker` mention, pull request, CI in Gitea Actions, and a deploy that publishes the site
 at `https://cms.forge.localhost:8443`. It is an academic exercise; the content is placeholder text.
 
-Seed module: `scripts/seed/cms.sh` (runs in `scripts/seed.sh services` after Dockhand). Template:
+Seed modules: `scripts/seed/cms.sh` (repo, labels, backlog, webhooks; Gitea only) and `scripts/seed/cms-deploy.sh` (deployer bot, Dockhand stack, proxy access; skipped with `FORGE_ENABLE_CD=0`), both run in `scripts/seed.sh services` after Dockhand. Template:
 `seed/templates/cms-example/` and `seed/templates/cms-example.backlog.json`. Smoke tests:
 `tests/smoke/cms/` and the CMS checks in `tests/smoke/seed/run.sh`; offline checks of the template
 workflows: `tests/template/cms-example/static.sh`.
