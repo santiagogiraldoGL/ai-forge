@@ -169,5 +169,19 @@ check "scripts/sandbox.sh exists and the old script is gone" 'test -f "$SOURCE_R
 check "Justfile has a sandbox recipe and no old recipe" 'grep -q "^sandbox \*args:" "$SOURCE_ROOT/Justfile" && ! grep -qi "$old_name" "$SOURCE_ROOT/Justfile"'
 check "no tracked file mentions the old name" '! git -C "$SOURCE_ROOT" grep -qi "$old_name" -- . '\'':!wave'\'' '\'':!PLAN.md'\'''
 
+# sandbox: it must use the same compose file list as `just up` (every compose.<domain>.yaml overlay),
+# must not touch git unless asked (--pull), and must not redefine the shared helpers.
+root="$(new_root sandbox)"
+mkdir -p "$root/.runtime"
+touch "$root/infra/compose/compose.yaml" "$root/infra/compose/compose.openchamber.yaml" "$root/infra/compose/compose.zzz-new.yaml"
+printf 'FORGE_DATA_DIR=%s/data\n' "$root" > "$root/.env"
+run_in "$root" sandbox.sh --non-interactive --no-up --no-build --data-dir "$root/data"
+check "sandbox validates the compose config with every overlay, including new modules" 'grep -q "compose.openchamber.yaml" "$root/fake.log" && grep -q "compose.zzz-new.yaml" "$root/fake.log"'
+check "sandbox does not run git pull by default" 'test "$STATUS" -eq 0 && ! echo "$OUTPUT" | grep -q "Pull latest main"'
+run_in "$root" sandbox.sh --non-interactive --no-up --no-build --pull --data-dir "$root/data"
+check "sandbox --pull pulls main and aborts when the pull fails" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q "git pull failed"'
+check "sandbox has no hardcoded compose file list" '! grep -q "infra/compose/compose\.[a-z]*\.yaml" "$root/scripts/sandbox.sh"'
+check "sandbox reuses the shared die/env_value helpers instead of redefining them" '! grep -qE "^(die|env_value)\(\)" "$root/scripts/sandbox.sh" && grep -q "/lib.sh" "$root/scripts/sandbox.sh"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]

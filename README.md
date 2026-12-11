@@ -28,6 +28,8 @@ just sandbox --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-d
 # or: bash scripts/sandbox.sh --help
 ```
 
+The sandbox leaves your checkout alone; add `--pull` to run `git pull --ff-only origin main` first.
+
 It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/tokens, runner, routes) and runs the smoke tests. The seeded logins (username / password pairs) and the random API tokens are printed on the terminal at the end and saved to `.runtime/seed-summary.txt` (mode 600, git-ignored); they are not written to the run log.
 
 | Login | Username | Password |
