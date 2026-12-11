@@ -38,7 +38,7 @@ Manual equivalent:
 | `FORGE_DOCKER_SOCKET_PATH` | no | `/var/run/docker.sock` | Host socket path (only the proxy mounts it). |
 | `DOCKHAND_PROXY_POST` | no | `0` | `1` allows write API calls through the proxy. |
 | `DOCKHAND_PROXY_DELETE` | no | `0` | `1` allows `DELETE` calls (removing containers, networks, volumes), which a stack redeploy needs. |
-| `FORGE_ENABLE_CD` | no | enabled | The CMS example seed (`scripts/seed/cms.sh`) sets `DOCKHAND_PROXY_POST`, `_DELETE` and `_ALLOW_*` to `1` so Dockhand can deploy the `cms-example` stack. Set `FORGE_ENABLE_CD=0` in `.env` to seed the repo and backlog without that wiring; then reset the proxy variables to `0` and recreate `docker-socket-proxy` to revoke it. |
+| `FORGE_ENABLE_CD` | no | enabled | The CMS example deploy seed (`scripts/seed/cms-deploy.sh`) sets `DOCKHAND_PROXY_POST`, `_DELETE` and `_ALLOW_*` to `1` so Dockhand can deploy the `cms-example` stack. Set `FORGE_ENABLE_CD=0` in `.env` to seed the repo and backlog without that wiring; then reset the proxy variables to `0` and recreate `docker-socket-proxy` to revoke it. |
 | `DOCKHAND_PROXY_ALLOW_START` / `_ALLOW_STOP` / `_ALLOW_RESTARTS` | no | `0` | Finer-grained start/stop/restart control. They take effect when `POST=0` as documented by the proxy project (they are the narrower alternative to `POST=1`). |
 
 ## Licensing review (Dockhand)

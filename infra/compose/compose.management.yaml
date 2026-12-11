@@ -4,7 +4,7 @@
 # internal-only and exists so agents on `app`/`exec` can never reach the Docker API proxy.
 # Variables (see config/management/README.md): DOCKHAND_ENCRYPTION_KEY (required) and optional
 # FORGE_DOCKER_SOCKET_PATH, DOCKHAND_PROXY_POST, DOCKHAND_PROXY_DELETE, DOCKHAND_PROXY_ALLOW_START/STOP/RESTARTS.
-# The CMS example deploy (scripts/seed/cms.sh) turns POST, DELETE and ALLOW_* on; see config/management/README.md.
+# The CMS example deploy (scripts/seed/cms-deploy.sh) turns POST, DELETE and ALLOW_* on; see config/management/README.md.
 
 services:
   # The ONLY container in the stack that mounts the host Docker socket (read-only bind mount),

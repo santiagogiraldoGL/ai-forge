@@ -219,5 +219,12 @@ check "secrets rejects an unknown module" 'test "$STATUS" -eq 2 && echo "$OUTPUT
 check "sandbox discovers secrets scripts through scripts/secrets.sh, not a hand-kept list" 'grep -q "scripts/secrets.sh" "$SOURCE_ROOT/scripts/sandbox.sh" && ! grep -q "generate-secrets.sh" "$SOURCE_ROOT/scripts/sandbox.sh"'
 check "Justfile has a secrets recipe" 'grep -q "^secrets \*modules:" "$SOURCE_ROOT/Justfile"'
 
+# seed structure: the CMS seed is split into content (cms.sh: Gitea only) and publishing
+# (cms-deploy.sh: deployer, Dockhand, proxy), and seed.sh lists the services phase once.
+cms_seed="$SOURCE_ROOT/scripts/seed/cms.sh"; cms_deploy_seed="$SOURCE_ROOT/scripts/seed/cms-deploy.sh"
+check "cms-deploy.sh holds the publishing path (proxy write access, Dockhand stack, deploy webhook)" 'grep -q "^cms_enable_proxy_write_access()" "$cms_deploy_seed" && grep -q "^cms_ensure_dockhand_stack()" "$cms_deploy_seed" && grep -q "^seed_cms_deploy()" "$cms_deploy_seed"'
+check "cms.sh only talks to Gitea: no Dockhand, no proxy, no deploy code" '! grep -qi "dockhand\|proxy\|forge_compose" "$cms_seed" && ! grep -q "^cms_ensure_deployer()" "$cms_seed"'
+check "seed.sh runs the services phase from one function used by both services and all" 'test "$(grep -c "^ *seed_cms_deploy$" "$SOURCE_ROOT/scripts/seed.sh")" -eq 1 && grep -q "^seed_services()" "$SOURCE_ROOT/scripts/seed.sh"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]
