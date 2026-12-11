@@ -163,5 +163,11 @@ check "login openchamber runs the claude-agent image as uid 1000 against the ope
 run_in "$root" login.sh openchamber bogus
 check "login openchamber rejects an unknown sub-action" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -qi "usage"'
 
+# The one-shot bootstrap is `just sandbox` (scripts/sandbox.sh); the old name is gone everywhere.
+old_name="work""shop"
+check "scripts/sandbox.sh exists and the old script is gone" 'test -f "$SOURCE_ROOT/scripts/sandbox.sh" && ! test -e "$SOURCE_ROOT/scripts/${old_name}.sh"'
+check "Justfile has a sandbox recipe and no old recipe" 'grep -q "^sandbox \*args:" "$SOURCE_ROOT/Justfile" && ! grep -qi "$old_name" "$SOURCE_ROOT/Justfile"'
+check "no tracked file mentions the old name" '! git -C "$SOURCE_ROOT" grep -qi "$old_name" -- . '\'':!wave'\'' '\'':!PLAN.md'\'''
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]

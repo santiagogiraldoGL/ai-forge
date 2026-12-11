@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Grafana seed (phase 3): W01-E provisions the Loki datasource and dashboards from files. This
-# makes sure the admin login works with GRAFANA_ADMIN_PASSWORD from .env (default and workshop value:
+# makes sure the admin login works with GRAFANA_ADMIN_PASSWORD from .env (default and sandbox value:
 # `admin`, a deliberately weak login for this local exercise stack, 127.0.0.1 only). GF_SECURITY_ADMIN_PASSWORD
 # only applies when the grafana volume is first created, so when the login fails the password is
 # reset with `grafana cli admin reset-admin-password` inside the container (idempotent convergence).

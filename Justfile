@@ -52,6 +52,6 @@ backup:
 down:
     scripts/down.sh
 
-# One-shot bootstrap: secrets, stack, seed users/tokens/routes, smoke tests (see scripts/workshop.sh --help)
-workshop *args:
-    scripts/workshop.sh "$@"
+# One-shot bootstrap: secrets, stack, seed users/tokens/routes, smoke tests (see scripts/sandbox.sh --help)
+sandbox *args:
+    scripts/sandbox.sh "$@"

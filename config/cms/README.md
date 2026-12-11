@@ -47,7 +47,7 @@ Secrets live under `.runtime/secrets/cms/` (mode 600) and are never printed.
 ## First run
 
 ```bash
-just workshop          # stack, certificates and all seeds (the first deploy pulls images)
+just sandbox          # stack, certificates and all seeds (the first deploy pulls images)
 ```
 
 1. Open `https://git.forge.localhost:8443/forge/cms-example/issues` (admin / adminadmin) and read the backlog.

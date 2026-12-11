@@ -38,7 +38,7 @@ Not yet in `.env.example`; the lead reconciles.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GRAFANA_ADMIN_PASSWORD` | none, required (`:?set in .env`); `just workshop` writes `admin` | Grafana admin password (deliberately weak, 127.0.0.1 only). Grafana applies it only when its volume is created; `scripts/seed/grafana.sh` resets it with `grafana cli admin reset-admin-password` when the login fails |
+| `GRAFANA_ADMIN_PASSWORD` | none, required (`:?set in .env`); `just sandbox` writes `admin` | Grafana admin password (deliberately weak, 127.0.0.1 only). Grafana applies it only when its volume is created; `scripts/seed/grafana.sh` resets it with `grafana cli admin reset-admin-password` when the login fails |
 | `GRAFANA_ADMIN_USER` | `admin` | Grafana admin user |
 | `FORGE_DOCKER_GID` | `0` | Group ID owning `/var/run/docker.sock` inside the Docker VM/host (Linux: `stat -c %g /var/run/docker.sock`). Docker Desktop works with `0` |
 | `FORGE_HTTP_PORT` | `8080` | Used only for Grafana `root_url` |

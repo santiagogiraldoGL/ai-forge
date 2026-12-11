@@ -34,7 +34,7 @@ Files: `lldap_jwt_secret`, `lldap_key_seed`, `lldap_admin_password`, `authelia_l
 
 ## First-run bootstrap (automated)
 
-`.runtime/workshop.sh` (or the commands below) does everything; no manual LLDAP clicks are needed.
+`just sandbox` (or the commands below) does everything; no manual LLDAP clicks are needed.
 
 ```bash
 config/identity/scripts/generate-secrets.sh                 # secrets (existing files are kept)
@@ -77,7 +77,7 @@ tests/smoke/identity/run.sh
 
 ## Trusted HTTPS (Brave/macOS)
 
-`scripts/certs.sh` (called by `just workshop`, safe to re-run) creates a certificate for `forge.localhost`, `*.forge.localhost`, `localhost`, `127.0.0.1` and `::1` with [mkcert](https://github.com/FiloSottile/mkcert). Files: `${FORGE_RUNTIME_DIR:-.runtime}/certs/forge.pem` and `forge-key.pem` (git-ignored; the key never enters Git). It is skipped while the certificate is valid for more than 30 days, covers all names and was issued by the current CA. `compose.identity.yaml` mounts the directory read-only into Traefik and `traefik/dynamic/00-tls.yaml` loads it. The file is a plain `tls.certificates` entry on purpose: with a `stores.default.defaultCertificate` pointing at missing files Traefik fails every handshake, whereas a missing certificate entry only logs an error and Traefik serves its self-signed certificate. After the first run, recreate Traefik (`just up`) so it mounts the new files; later renewals are picked up by the file watcher.
+`scripts/certs.sh` (called by `just sandbox`, safe to re-run) creates a certificate for `forge.localhost`, `*.forge.localhost`, `localhost`, `127.0.0.1` and `::1` with [mkcert](https://github.com/FiloSottile/mkcert). Files: `${FORGE_RUNTIME_DIR:-.runtime}/certs/forge.pem` and `forge-key.pem` (git-ignored; the key never enters Git). It is skipped while the certificate is valid for more than 30 days, covers all names and was issued by the current CA. `compose.identity.yaml` mounts the directory read-only into Traefik and `traefik/dynamic/00-tls.yaml` loads it. The file is a plain `tls.certificates` entry on purpose: with a `stores.default.defaultCertificate` pointing at missing files Traefik fails every handshake, whereas a missing certificate entry only logs an error and Traefik serves its self-signed certificate. After the first run, recreate Traefik (`just up`) so it mounts the new files; later renewals are picked up by the file watcher.
 
 mkcert is installed with `arch -arm64 /opt/homebrew/bin/brew install mkcert` on Apple Silicon (plain `brew` can run under Rosetta). The script never trusts the CA itself, because that changes the system trust store and asks for your password. Run once, yourself:
 
