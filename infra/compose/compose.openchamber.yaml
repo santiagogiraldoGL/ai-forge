@@ -23,6 +23,13 @@ services:
     pids_limit: 512
     mem_limit: ${FORGE_OPENCHAMBER_MEMORY_LIMIT:-3g}
     cpus: ${FORGE_OPENCHAMBER_CPUS:-2.0}
+    environment:
+      # Nothing phones home or pulls from the internet except the Anthropic API itself: no update
+      # checks, no remote model list, no free OpenCode Zen models, no OpenChamber push relay.
+      OPENCODE_DISABLE_AUTOUPDATE: "1"
+      OPENCODE_DISABLE_MODELS_FETCH: "1"
+      OPENCODE_DISABLE_FREE_MODELS: "1"
+      OPENCHAMBER_PUSH_RELAY_DISABLED: "1"
     networks:
       - exec
     secrets:

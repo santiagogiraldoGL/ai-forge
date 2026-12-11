@@ -17,6 +17,8 @@ URL: `https://openchamber.forge.localhost:8443`. By decision there is **no Authe
 - Sign in once from your own terminal: `just login openchamber` (inside Claude Code: `! just login openchamber`). It runs `claude auth login` in a one-off container of the already built `claude-agent` image, as uid 1000, writing into that directory; the OpenChamber image itself has no `claude` CLI. `just login openchamber status` reports whether a login exists, without printing it.
 - Then, in the UI: connect **Anthropic**, choose **Import Claude Code subscription**, then pick a model under Anthropic.
 
+**Providers and outbound calls.** Only Anthropic is offered. `opencode.json` sets `enabled_providers: ["anthropic"]` and disables `opencode` (OpenCode Zen: pay-per-use, free models, sends prompts to opencode.ai) and `claude-agent` (an OpenCode built-in that shells out to a `claude` CLI this image does not have, so it can only show "Claude Code is not installed"; it is not our plugin). The compose file also sets `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_FREE_MODELS` and `OPENCHAMBER_PUSH_RELAY_DISABLED`. Not verified: whether OpenChamber's own UI sends any usage analytics; the bundle contains references to analytics libraries and no single switch for them was found.
+
 **Terms.** The plugin README states that Anthropic's terms say Pro/Max subscription tokens should only be used with official Anthropic clients, and that the plugin is a community workaround that may stop working if Anthropic changes its OAuth. Use an account you are allowed to use this way, at your own discretion.
 
 ## Secrets and state

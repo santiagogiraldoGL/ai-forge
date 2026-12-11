@@ -1,3 +1,5 @@
 {
-  "plugins": ["opencode-claude-auth@3.0.1"]
+  "plugins": ["opencode-claude-auth@3.0.1"],
+  "enabled_providers": ["anthropic"],
+  "disabled_providers": ["opencode", "claude-agent"]
 }

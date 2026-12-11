@@ -62,6 +62,24 @@ process.exit(plugins.length === 1 && /^opencode-claude-auth@[0-9]+\.[0-9]+\.[0-9
 ' "$config" 2>/dev/null; then pass "opencode.json loads exactly one plugin, opencode-claude-auth, pinned to an exact version"
 else fail "config/openchamber/opencode.json must list only opencode-claude-auth@<exact version> under plugins"; fi
 
+# Only Anthropic (through the plugin) is offered. OpenCode Zen (pay-per-use, free models, sends prompts
+# to opencode.ai) and the built-in claude-agent provider (needs a `claude` CLI this image does not have)
+# are off, by allowlist and explicitly.
+if node -e '
+const c = JSON.parse(require("fs").readFileSync(process.argv[1]));
+const enabled = c.enabled_providers || [];
+const disabled = c.disabled_providers || [];
+process.exit(enabled.length === 1 && enabled[0] === "anthropic" && disabled.includes("opencode") && disabled.includes("claude-agent") ? 0 : 1);
+' "$config" 2>/dev/null; then pass "opencode.json allows only the anthropic provider and disables opencode (Zen) and claude-agent"
+else fail "opencode.json must set enabled_providers to [anthropic] and disabled_providers to include opencode and claude-agent"; fi
+
+# No update checks, no remote model list, no free Zen models, no push relay.
+compose_file="$repo_root/infra/compose/compose.openchamber.yaml"
+for flag in OPENCODE_DISABLE_AUTOUPDATE OPENCODE_DISABLE_MODELS_FETCH OPENCODE_DISABLE_FREE_MODELS OPENCHAMBER_PUSH_RELAY_DISABLED; do
+  if grep -Eq "^ +${flag}: *\"?1\"?$" "$compose_file"; then pass "${flag}=1 is set on openchamber"
+  else fail "compose.openchamber.yaml must set ${flag}: \"1\""; fi
+done
+
 route="$repo_root/config/identity/traefik/dynamic/90-openchamber.yaml"
 # Decision: OpenChamber is protected by its own UI password only; Authelia is not in front of it.
 if [ -f "$route" ] && grep -q 'Host(`openchamber.forge.localhost`)' "$route" && grep -q 'http://openchamber:3000' "$route" \
