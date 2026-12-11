@@ -199,5 +199,25 @@ check "smoke rejects an unknown module" 'test "$STATUS" -eq 2 && echo "$OUTPUT" 
 check "sandbox delegates its smoke step to scripts/smoke.sh" 'grep -q "scripts/smoke.sh" "$SOURCE_ROOT/scripts/sandbox.sh"'
 check "Justfile has a smoke recipe" 'grep -q "^smoke \*modules:" "$SOURCE_ROOT/Justfile"'
 
+# secrets: every config/<module>/scripts/generate-secrets.sh runs, discovered by convention, so a new
+# module needs no edit here or in the sandbox. A failing module is reported but does not stop the rest.
+root="$(new_root secrets)"
+for module in alpha beta; do
+  mkdir -p "$root/config/$module/scripts"
+  printf 'echo RAN-%s\n' "$module" > "$root/config/$module/scripts/generate-secrets.sh"
+done
+mkdir -p "$root/config/broken/scripts" "$root/config/nosecrets/scripts"
+printf 'echo RAN-broken\nexit 3\n' > "$root/config/broken/scripts/generate-secrets.sh"
+printf 'echo RAN-nosecrets\n' > "$root/config/nosecrets/scripts/other.sh"
+run_in "$root" secrets.sh
+check "secrets runs every module's generate-secrets.sh and ignores other scripts" 'echo "$OUTPUT" | grep -q RAN-alpha && echo "$OUTPUT" | grep -q RAN-beta && ! echo "$OUTPUT" | grep -q RAN-nosecrets'
+check "secrets runs the remaining modules after one fails and exits non-zero naming it" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q RAN-beta && echo "$OUTPUT" | grep -q "FAILED.*broken"'
+run_in "$root" secrets.sh alpha
+check "secrets <module> runs only that module" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -q RAN-alpha && ! echo "$OUTPUT" | grep -q RAN-beta'
+run_in "$root" secrets.sh nosuchmodule
+check "secrets rejects an unknown module" 'test "$STATUS" -eq 2 && echo "$OUTPUT" | grep -qi "unknown module"'
+check "sandbox discovers secrets scripts through scripts/secrets.sh, not a hand-kept list" 'grep -q "scripts/secrets.sh" "$SOURCE_ROOT/scripts/sandbox.sh" && ! grep -q "generate-secrets.sh" "$SOURCE_ROOT/scripts/sandbox.sh"'
+check "Justfile has a secrets recipe" 'grep -q "^secrets \*modules:" "$SOURCE_ROOT/Justfile"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]

@@ -36,6 +36,10 @@ doctor:
 test:
     scripts/test.sh
 
+# Generate Docker secrets and state directories for every module (or name some: just secrets gitea)
+secrets *modules:
+    scripts/secrets.sh "$@"
+
 # Run the smoke tests against the running stack (all modules, or name some: just smoke cms openchamber)
 smoke *modules:
     scripts/smoke.sh "$@"
