@@ -183,5 +183,21 @@ check "sandbox --pull pulls main and aborts when the pull fails" 'test "$STATUS"
 check "sandbox has no hardcoded compose file list" '! grep -q "infra/compose/compose\.[a-z]*\.yaml" "$root/scripts/sandbox.sh"'
 check "sandbox reuses the shared die/env_value helpers instead of redefining them" '! grep -qE "^(die|env_value)\(\)" "$root/scripts/sandbox.sh" && grep -q "/lib.sh" "$root/scripts/sandbox.sh"'
 
+# smoke: runs tests/smoke/<module>/*.sh (never lib.sh), optionally for named modules only.
+root="$(new_root smoke)"
+mkdir -p "$root/tests/smoke/good" "$root/tests/smoke/bad"
+printf 'echo RAN-GOOD\n' > "$root/tests/smoke/good/one.sh"
+printf 'echo RAN-LIB\n' > "$root/tests/smoke/good/lib.sh"
+printf 'echo RAN-BAD\nexit 1\n' > "$root/tests/smoke/bad/two.sh"
+run_in "$root" smoke.sh
+check "smoke runs every module, skips lib.sh and fails when a script fails" 'test "$STATUS" -ne 0 && echo "$OUTPUT" | grep -q RAN-GOOD && echo "$OUTPUT" | grep -q RAN-BAD && ! echo "$OUTPUT" | grep -q RAN-LIB'
+check "smoke names the failing script in its summary" 'echo "$OUTPUT" | grep -q "FAILED.*tests/smoke/bad/two.sh"'
+run_in "$root" smoke.sh good
+check "smoke <module> runs only that module and passes" 'test "$STATUS" -eq 0 && echo "$OUTPUT" | grep -q RAN-GOOD && ! echo "$OUTPUT" | grep -q RAN-BAD'
+run_in "$root" smoke.sh nosuchmodule
+check "smoke rejects an unknown module" 'test "$STATUS" -eq 2 && echo "$OUTPUT" | grep -qi "unknown module"'
+check "sandbox delegates its smoke step to scripts/smoke.sh" 'grep -q "scripts/smoke.sh" "$SOURCE_ROOT/scripts/sandbox.sh"'
+check "Justfile has a smoke recipe" 'grep -q "^smoke \*modules:" "$SOURCE_ROOT/Justfile"'
+
 echo "passed=${passed} failed=${failed}"
 [ "$failed" -eq 0 ]
