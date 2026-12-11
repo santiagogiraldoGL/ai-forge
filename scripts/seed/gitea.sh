@@ -66,12 +66,20 @@ gitea_ensure_user() { # user email password_file admin(true|false)
   [ "$GITEA_STATUS" = "200" ] || die "gitea login as ${user} fails after creation (HTTP ${GITEA_STATUS})"
 }
 
-# Creates a token file only when the existing one is missing or rejected by Gitea.
-gitea_ensure_token() { # user password_file token_name scopes out_file mode
-  local user="$1" password_file="$2" name="$3" scopes="$4" out_file="$5" mode="$6" token
+# Creates a token file only when the existing one is missing or rejected by Gitea. By default the
+# token is checked with GET /user (and must belong to `user`). A token without the read:user scope
+# cannot call that, so pass check_path (an API path the token's scopes can read) and a 200 is enough;
+# otherwise every run would revoke and re-issue it and anything holding the old value goes stale.
+gitea_ensure_token() { # user password_file token_name scopes out_file mode [check_path]
+  local user="$1" password_file="$2" name="$3" scopes="$4" out_file="$5" mode="$6" check_path="${7:-}" token
   if [ -s "$out_file" ]; then
-    gitea_token "$out_file" GET /user
-    if [ "$GITEA_STATUS" = "200" ] && [ "$(printf '%s' "$GITEA_BODY" | jq -r .login)" = "$user" ]; then seed_ok "token ${name} (${user})"; return 1; fi
+    if [ -n "$check_path" ]; then
+      gitea_token "$out_file" GET "$check_path"
+      if [ "$GITEA_STATUS" = "200" ]; then seed_ok "token ${name} (${user})"; return 1; fi
+    else
+      gitea_token "$out_file" GET /user
+      if [ "$GITEA_STATUS" = "200" ] && [ "$(printf '%s' "$GITEA_BODY" | jq -r .login)" = "$user" ]; then seed_ok "token ${name} (${user})"; return 1; fi
+    fi
   fi
   gitea_basic "$user" "$password_file" DELETE "/users/${user}/tokens/${name}"
   token="$(docker exec "$GITEA_CID" gitea admin user generate-access-token --username "$user" --token-name "$name" --scopes "$scopes" --raw 2>/dev/null | tr -d '\r\n')"
