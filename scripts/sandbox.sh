@@ -196,11 +196,9 @@ if [[ "$REGISTER_RUNNER" == 1 ]]; then
   bash scripts/seed.sh services || echo "WARN: services seed failed; fix the cause and re-run 'bash scripts/seed.sh services' (idempotent)"
 fi
 
-step "11. Smoke tests (all executable scripts under tests/smoke/<module>/, excluding lib.sh; includes tests/smoke/seed)"
+step "11. Smoke tests (scripts/smoke.sh: every tests/smoke/<module>/*.sh except lib.sh)"
 rc_total=0
-while IFS= read -r t; do
-  echo "-- $t"; bash "$t"; rc=$?; echo "   exit=$rc"; [[ $rc -ne 0 ]] && rc_total=1
-done < <(find tests/smoke -mindepth 2 -type f -name '*.sh' ! -name 'lib.sh' | sort)
+bash scripts/smoke.sh || rc_total=1
 
 step "DONE"
 echo "Smoke result: $([[ $rc_total -eq 0 ]] && echo ALL PASSED || echo FAILURES - see above)"

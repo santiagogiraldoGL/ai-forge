@@ -17,7 +17,7 @@ A **local-first, issue-driven agentic software factory**, designed for Docker Co
 4. Collect artifacts and validation logs; integrate and run the Wave 00 gate.
 5. Update `PLAN.md` and the wave record before starting Wave 01.
 
-The operator commands are defined in [`PLAN.md`](PLAN.md) and implemented in the `Justfile` and `scripts/`: `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just logs`, `just backup`, `just down`, plus `just sandbox`.
+The operator commands are defined in [`PLAN.md`](PLAN.md) and implemented in the `Justfile` and `scripts/`: `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just smoke`, `just logs`, `just backup`, `just down`, plus `just sandbox`.
 
 ## Quick start (sandbox)
 

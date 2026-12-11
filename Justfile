@@ -36,6 +36,10 @@ doctor:
 test:
     scripts/test.sh
 
+# Run the smoke tests against the running stack (all modules, or name some: just smoke cms openchamber)
+smoke *modules:
+    scripts/smoke.sh "$@"
+
 # Print recent logs for optional services (follow: FORGE_LOGS_FOLLOW=1 just logs gitea)
 logs *services:
     scripts/logs.sh "$@"
