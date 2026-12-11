@@ -11,10 +11,10 @@ source "${repo_root}/scripts/lib.sh"
 
 decoded_bytes() { printf '%s' "$1" | openssl base64 -d -A 2>/dev/null | wc -c | tr -d ' '; }
 
-if grep -q 'openssl rand -base64 32' "${repo_root}/scripts/workshop.sh" && ! grep -q 'DOCKHAND_ENCRYPTION_KEY="\$(openssl rand -hex' "${repo_root}/scripts/workshop.sh"; then
-  pass "workshop.sh generates the Dockhand key with openssl rand -base64 32"
+if grep -q 'openssl rand -base64 32' "${repo_root}/scripts/sandbox.sh" && ! grep -q 'DOCKHAND_ENCRYPTION_KEY="\$(openssl rand -hex' "${repo_root}/scripts/sandbox.sh"; then
+  pass "sandbox.sh generates the Dockhand key with openssl rand -base64 32"
 else
-  fail "workshop.sh does not generate the Dockhand key with openssl rand -base64 32"
+  fail "sandbox.sh does not generate the Dockhand key with openssl rand -base64 32"
 fi
 
 if [ ! -f "$FORGE_ENV_FILE" ]; then

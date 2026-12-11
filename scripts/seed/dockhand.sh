@@ -17,7 +17,7 @@ dockhand_get() { # path -> body
 dockhand_key_bytes() { printf '%s' "$1" | openssl base64 -d -A 2>/dev/null | wc -c | tr -d ' '; }
 
 # Dockhand starts with any ENCRYPTION_KEY but cannot store a secret (git credential, stack variable)
-# unless it is base64 of exactly 32 bytes. Earlier workshop runs generated 64 hex characters, which
+# unless it is base64 of exactly 32 bytes. Earlier sandbox runs generated 64 hex characters, which
 # decodes to 48 bytes. Such a key never encrypted anything, so it is replaced in place; a valid key is
 # never touched (replacing it would make stored credentials unreadable).
 dockhand_ensure_encryption_key() {

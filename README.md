@@ -17,15 +17,15 @@ A **local-first, issue-driven agentic software factory**, designed for Docker Co
 4. Collect artifacts and validation logs; integrate and run the Wave 00 gate.
 5. Update `PLAN.md` and the wave record before starting Wave 01.
 
-The operator commands are defined in [`PLAN.md`](PLAN.md) and implemented in the `Justfile` and `scripts/`: `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just logs`, `just backup`, `just down`, plus `just workshop`.
+The operator commands are defined in [`PLAN.md`](PLAN.md) and implemented in the `Justfile` and `scripts/`: `just init`, `just plan`, `just provision`, `just up`, `just bootstrap`, `just doctor`, `just test`, `just logs`, `just backup`, `just down`, plus `just sandbox`.
 
-## Quick start (workshop)
+## Quick start (sandbox)
 
 After `just provision` has created the Docker networks and volumes:
 
 ```bash
-just workshop --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-data"
-# or: bash scripts/workshop.sh --help
+just sandbox --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-data"
+# or: bash scripts/sandbox.sh --help
 ```
 
 It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/tokens, runner, routes) and runs the smoke tests. The seeded logins (username / password pairs) and the random API tokens are printed on the terminal at the end and saved to `.runtime/seed-summary.txt` (mode 600, git-ignored); they are not written to the run log.
@@ -37,12 +37,12 @@ It generates secrets, starts and seeds the whole stack (users, Gitea org/repo/to
 | Gitea bot | `forge-worker` | `forge-worker` |
 | Grafana admin | `admin` | `admin` (override with `--grafana-password-file`) |
 
-Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random. `--generate-passwords` is still accepted but no human login is generated any more; Gitea/claude-api/opencode tokens, database passwords and the Authelia/LLDAP secrets are always random. A stack seeded earlier with random passwords converges to these values when `just workshop` (or `scripts/seed.sh`) is re-run. Supply `ANTHROPIC_API_KEY` yourself for the agents. The script is safe to re-run.
+Weak credentials are intentional: this is a throwaway local exercise stack and every service is published on `127.0.0.1` only, which is the only reason they are safe. Do not reuse this setup on a reachable host. API tokens and internal service secrets stay random. `--generate-passwords` is still accepted but no human login is generated any more; Gitea/claude-api/opencode tokens, database passwords and the Authelia/LLDAP secrets are always random. A stack seeded earlier with random passwords converges to these values when `just sandbox` (or `scripts/seed.sh`) is re-run. Supply `ANTHROPIC_API_KEY` yourself for the agents. The script is safe to re-run.
 
 ## Dashboard and trusted HTTPS
 
 - `https://forge.localhost:8443` is the landing page: every app of the stack with links, short descriptions and the demo logins (Authelia login first). Config: `config/dashboard/`.
-- Trusted HTTPS (Brave/macOS): `just workshop` runs `scripts/certs.sh`, which creates a mkcert certificate for `forge.localhost` and `*.forge.localhost`. Run this once yourself (it modifies the macOS trust store and asks for your password), then quit and reopen Brave:
+- Trusted HTTPS (Brave/macOS): `just sandbox` runs `scripts/certs.sh`, which creates a mkcert certificate for `forge.localhost` and `*.forge.localhost`. Run this once yourself (it modifies the macOS trust store and asks for your password), then quit and reopen Brave:
 
   ```bash
   mkcert -install
@@ -52,7 +52,7 @@ Weak credentials are intentional: this is a throwaway local exercise stack and e
 
 ## CMS example SDLC
 
-`just workshop` also seeds `forge/cms-example`: a Hugo + Decap CMS site with a 12-issue backlog (some handed to `@forge-worker`), a Gitea Actions CI workflow, and a pipeline that publishes the site locally at `https://cms.forge.localhost:8443` through Dockhand and Traefik. The deploy wiring widens the Docker socket proxy for Dockhand; set `FORGE_ENABLE_CD=0` to skip it. Walkthrough, boundaries and unverified notes: [`config/cms/README.md`](config/cms/README.md).
+`just sandbox` also seeds `forge/cms-example`: a Hugo + Decap CMS site with a 12-issue backlog (some handed to `@forge-worker`), a Gitea Actions CI workflow, and a pipeline that publishes the site locally at `https://cms.forge.localhost:8443` through Dockhand and Traefik. The deploy wiring widens the Docker socket proxy for Dockhand; set `FORGE_ENABLE_CD=0` to skip it. Walkthrough, boundaries and unverified notes: [`config/cms/README.md`](config/cms/README.md).
 
 ## Structure
 

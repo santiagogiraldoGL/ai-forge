@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Workshop bootstrap: takes a fresh checkout to a running, seeded Agentic Forge stack.
-#   just workshop --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-data"
-#   (or: bash scripts/workshop.sh --help)
+# Sandbox bootstrap: takes a fresh checkout to a running, seeded Agentic Forge stack.
+#   just sandbox --non-interactive --generate-passwords --data-dir "$HOME/ai-forge-data"
+#   (or: bash scripts/sandbox.sh --help)
 # It writes .env values (mode 600), generates Docker secrets, starts LLDAP, seeds identity,
 # brings up the whole stack, seeds Gitea/Dockhand/Grafana, registers the runner and runs the
 # smoke tests. Safe to re-run.
-# It never edits .env.example. Output is also written to .runtime/workshop-<UTC timestamp>.log.
+# It never edits .env.example. Output is also written to .runtime/sandbox-<UTC timestamp>.log.
 # Logins (username/password pairs, deliberately weak: throwaway local exercise stack, every service is
 # published on 127.0.0.1 only) and the random API tokens are saved to .runtime/seed-summary.txt and
 # printed on the terminal at the end (exercise repo: not written to the log file).
@@ -33,7 +33,7 @@ REGISTER_RUNNER=1      # 1 = seed Gitea and register the runner (scripts/seed.sh
 
 usage() {
   cat <<'USAGE'
-Usage: bash scripts/workshop.sh [options]
+Usage: bash scripts/sandbox.sh [options]
 
   --data-dir PATH             absolute FORGE_DATA_DIR (default: reuse .env, else ask)
   --grafana-password-file F   read the Grafana admin password from file F (first line)
@@ -85,7 +85,7 @@ done
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-LOG="$ROOT/.runtime/workshop-$STAMP.log"
+LOG="$ROOT/.runtime/sandbox-$STAMP.log"
 exec 3>&1   # fd 3 = the original terminal; used to print logins without writing them to the log
 exec > >(tee -a "$LOG") 2>&1
 
